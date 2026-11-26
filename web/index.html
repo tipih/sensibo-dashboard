@@ -1,0 +1,1993 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1112">
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('sensiboTheme') === 'light' ? 'light' : 'dark';
+    } catch (error) {
+      console.warn('Theme preference could not be loaded.', error);
+    }
+  </script>
+  <title>Klimaoverblik | Sensibo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #0b1112;
+      --surface: #111a1b;
+      --surface-raised: #172223;
+      --line: #2a3938;
+      --line-bright: #40514e;
+      --text: #edf2eb;
+      --muted: #91a19a;
+      --quiet: #60716b;
+      --mint: #c1f17b;
+      --teal: #69d9ce;
+      --warm: #ff9a68;
+      --danger: #ff8276;
+      --humidity: #64a8ff;
+      --page-glow: rgba(33, 54, 51, .28);
+      --grid-line: rgba(185, 218, 198, .035);
+      --header-line: rgba(145, 161, 154, .16);
+      --brand-fill: rgba(193, 241, 123, .06);
+      --connection-shadow: rgba(96, 113, 107, .14);
+      --online-ring: rgba(193, 241, 123, .12);
+      --online-glow: rgba(193, 241, 123, .42);
+      --nav-background: rgba(7, 13, 14, .55);
+      --connect-background: linear-gradient(125deg, rgba(23, 34, 35, .9), rgba(17, 26, 27, .7));
+      --input-background: rgba(7, 13, 14, .72);
+      --power-background: rgba(7, 13, 14, .6);
+      --button-ink: #172016;
+      --button-hover: #d3f69e;
+      --dial-track: #344240;
+      --teal-muted: rgba(105, 217, 206, .14);
+      --mint-muted: rgba(193, 241, 123, .14);
+      --state-glow: rgba(193, 241, 123, .38);
+      --mono: "DM Mono", Consolas, monospace;
+      --sans: "Manrope", "Segoe UI", sans-serif;
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --ink: #f4f7f4;
+      --surface: #ffffff;
+      --surface-raised: #e8efeb;
+      --line: #d5dfd9;
+      --line-bright: #aebdb5;
+      --text: #1c2924;
+      --muted: #52635c;
+      --quiet: #6b7973;
+      --mint: #47751f;
+      --teal: #087c78;
+      --warm: #a94e22;
+      --danger: #b52f2a;
+      --humidity: #2465a8;
+      --page-glow: rgba(214, 231, 220, .55);
+      --grid-line: rgba(63, 94, 75, .045);
+      --header-line: rgba(82, 99, 92, .18);
+      --brand-fill: rgba(71, 117, 31, .08);
+      --connection-shadow: rgba(82, 99, 92, .16);
+      --online-ring: rgba(71, 117, 31, .16);
+      --online-glow: rgba(71, 117, 31, .3);
+      --nav-background: rgba(226, 235, 230, .85);
+      --connect-background: linear-gradient(125deg, rgba(255, 255, 255, .96), rgba(237, 243, 239, .9));
+      --input-background: rgba(255, 255, 255, .9);
+      --power-background: rgba(226, 235, 230, .8);
+      --button-ink: #ffffff;
+      --button-hover: #568b28;
+      --dial-track: #d5dfd9;
+      --teal-muted: rgba(8, 124, 120, .12);
+      --mint-muted: rgba(71, 117, 31, .12);
+      --state-glow: rgba(71, 117, 31, .25);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html { min-width: 320px; background: var(--ink); }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, var(--page-glow), transparent 34rem),
+        var(--ink);
+      font-family: var(--sans);
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body::before {
+      position: fixed;
+      z-index: 0;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 56px 56px;
+      content: "";
+      mask-image: linear-gradient(to bottom, #000 0%, transparent 76%);
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .topbar-wrap {
+      position: relative;
+      z-index: 1;
+      border-bottom: 1px solid var(--header-line);
+    }
+
+    .topbar {
+      display: flex;
+      width: min(1120px, calc(100% - 64px));
+      min-height: 78px;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 auto;
+    }
+
+    .identity { display: flex; align-items: center; gap: 13px; }
+
+    .brand-mark {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      align-content: center;
+      gap: 3px;
+      padding: 6px;
+      border: 1px solid var(--line-bright);
+      border-radius: 7px;
+      background: var(--brand-fill);
+    }
+
+    .brand-mark span { display: block; height: 2px; background: var(--mint); }
+    .brand-mark span:nth-child(2) { width: 70%; }
+    .brand-mark span:nth-child(3) { width: 44%; }
+
+    .brand-name { font-size: 12px; font-weight: 700; letter-spacing: 1.4px; }
+    .brand-name span { color: var(--muted); font-weight: 500; }
+
+    .top-actions { display: flex; align-items: center; gap: 20px; }
+
+    .connection-chip, .eyebrow, .micro-label, .metric-label, .sample-meta,
+    .detail-label, .page-kicker, .connect-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 400;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .connection-chip { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+
+    .connection-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--quiet);
+      box-shadow: 0 0 0 3px var(--connection-shadow);
+    }
+
+    .connection-chip[data-state="online"] .connection-dot {
+      background: var(--mint);
+      box-shadow: 0 0 0 3px var(--online-ring), 0 0 12px var(--online-glow);
+    }
+
+    .connection-chip[data-state="offline"] .connection-dot { background: var(--danger); }
+
+    .text-button {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      transition: border-color .18s ease, color .18s ease, background .18s ease;
+    }
+
+    .text-button:hover { border-color: var(--line-bright); color: var(--text); }
+    .text-button:focus-visible, .primary-button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 3px;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      width: min(1120px, calc(100% - 64px));
+      margin: 0 auto;
+      padding: 55px 0 38px;
+      animation: enter .55s ease both;
+    }
+
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .page-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 38px;
+    }
+
+    .page-kicker { margin: 0 0 10px; color: var(--teal); }
+    h1, h2, p { margin-top: 0; }
+
+    h1 {
+      margin-bottom: 0;
+      font-size: 34px;
+      font-weight: 500;
+      letter-spacing: 0;
+      line-height: 1.15;
+    }
+
+    .local-clock { text-align: right; }
+    .local-clock .micro-label { display: block; margin-bottom: 7px; color: var(--quiet); }
+    .local-clock time { display: block; color: var(--muted); font-family: var(--mono); font-size: 14px; }
+    .theme-toggle { display: block; margin: 9px 0 0 auto; }
+
+    .view-nav {
+      display: flex;
+      width: max-content;
+      gap: 3px;
+      margin: -15px 0 25px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--nav-background);
+    }
+
+    .view-tab {
+      min-width: 100px;
+      min-height: 34px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .view-tab[aria-selected="true"] { background: var(--surface-raised); color: var(--text); }
+    .view-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+    .connect-panel {
+      display: grid;
+      grid-template-columns: minmax(230px, .85fr) minmax(310px, 1.15fr);
+      gap: 38px;
+      align-items: center;
+      padding: 28px 30px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--connect-background);
+    }
+
+    .connect-copy .eyebrow { margin-bottom: 12px; color: var(--mint); }
+    .connect-copy h2 { margin-bottom: 8px; font-size: 20px; font-weight: 600; }
+    .connect-copy p { margin-bottom: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+    .connect-form { display: flex; align-items: flex-end; gap: 10px; }
+    .login-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: flex-end; gap: 10px; }
+    .field { flex: 1; min-width: 0; }
+    .connect-label { display: block; margin-bottom: 8px; color: var(--muted); }
+
+    .api-key-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 13px;
+      border: 1px solid var(--line-bright);
+      border-radius: 5px;
+      background: var(--input-background);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .api-key-input::placeholder { color: var(--quiet); }
+
+    .primary-button {
+      min-height: 44px;
+      padding: 0 18px;
+      border: 1px solid var(--mint);
+      border-radius: 5px;
+      background: var(--mint);
+      color: var(--button-ink);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background .18s ease, transform .18s ease;
+    }
+
+    .primary-button:hover { background: var(--button-hover); transform: translateY(-1px); }
+    .primary-button:disabled { cursor: progress; opacity: .7; transform: none; }
+
+    .connect-note, .message {
+      min-height: 18px;
+      margin: 10px 0 0;
+      color: var(--quiet);
+      font-size: 11px;
+    }
+
+    .message[data-error="true"] { color: var(--danger); }
+
+    .dashboard { border-top: 1px solid var(--line); }
+    .controls-view { border-top: 1px solid var(--line); }
+
+    .controls-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .controls-heading .eyebrow { margin-bottom: 8px; color: var(--teal); }
+    .controls-heading h2 { margin: 0; font-size: 20px; font-weight: 600; }
+    .controls-heading p { max-width: 320px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+    .target-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, .75fr);
+      align-items: center;
+      gap: 50px;
+      padding: 34px 0 30px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .dial-wrap {
+      position: relative;
+      display: grid;
+      min-height: 355px;
+      place-items: center;
+    }
+
+    .target-dial {
+      --dial-fill: 135deg;
+      width: min(330px, 78vw);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: conic-gradient(from 135deg, var(--warm) 0deg var(--dial-fill), var(--dial-track) var(--dial-fill) 270deg, transparent 270deg 360deg);
+      mask: radial-gradient(circle, transparent 62%, #000 63% 68%, transparent 69%);
+      cursor: crosshair;
+      touch-action: none;
+      transition: background .16s ease;
+    }
+
+    .dial-knob {
+      position: absolute;
+      z-index: 2;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 3px solid var(--ink);
+      border-radius: 50%;
+      background: var(--warm);
+      box-shadow: 0 0 0 1px var(--warm), 0 2px 8px rgba(0, 0, 0, .35);
+      cursor: grab;
+      touch-action: none;
+      transform: translate(-50%, -50%);
+    }
+
+    .dial-knob:active { cursor: grabbing; }
+    .dial-knob:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+    .dial-knob[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
+
+    .dial-center {
+      position: absolute;
+      display: grid;
+      justify-items: center;
+      margin-top: -3px;
+      text-align: center;
+    }
+
+    .dial-center .eyebrow { margin-bottom: 7px; color: var(--muted); }
+
+    .target-reading {
+      display: flex;
+      align-items: flex-start;
+      color: var(--text);
+      font-size: 76px;
+      font-weight: 400;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .target-reading sup {
+      padding: 8px 0 0 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 18px;
+    }
+
+    .current-reading { margin: 11px 0 0; color: var(--muted); font-size: 12px; }
+
+    .setpoint-panel { padding: 16px 0; }
+    .setpoint-panel .metric-label { margin-bottom: 18px; }
+
+    .range-control { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 12px; }
+
+    .stepper-button {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line-bright);
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 21px;
+      line-height: 1;
+    }
+
+    .stepper-button:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); }
+    .stepper-button:disabled { cursor: not-allowed; opacity: .42; }
+
+    .target-slider { width: 100%; height: 28px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+    .target-slider:disabled { cursor: not-allowed; }
+    .target-slider:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 8px; }
+    .target-slider::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: var(--line-bright); }
+    .target-slider::-moz-range-track { height: 3px; border-radius: 3px; background: var(--line-bright); }
+    .target-slider::-webkit-slider-thumb {
+      width: 17px;
+      height: 17px;
+      margin-top: -7px;
+      appearance: none;
+      border: 3px solid var(--ink);
+      border-radius: 50%;
+      background: var(--warm);
+      box-shadow: 0 0 0 1px var(--warm);
+    }
+    .target-slider::-moz-range-thumb { width: 12px; height: 12px; border: 3px solid var(--ink); border-radius: 50%; background: var(--warm); box-shadow: 0 0 0 1px var(--warm); }
+
+    .range-ends { display: flex; justify-content: space-between; margin: 7px 54px 0; color: var(--quiet); font-family: var(--mono); font-size: 10px; }
+    .range-note { min-height: 16px; margin: 9px 54px 0; color: var(--quiet); font-size: 10px; line-height: 1.5; }
+
+    .target-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 25px; }
+    .target-actions .primary-button { min-width: 130px; }
+    .target-actions .text-button:disabled { cursor: not-allowed; opacity: .4; }
+    .target-message { min-height: 20px; margin: 13px 0 0; color: var(--danger); font-size: 11px; text-align: right; }
+    .target-message[data-success="true"] { color: var(--mint); }
+
+    .history-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .history-heading .eyebrow { margin-bottom: 8px; color: var(--teal); }
+    .history-heading h2 { margin: 0; font-size: 20px; font-weight: 600; }
+    .history-period { width: 140px; }
+    .history-period label { display: block; margin-bottom: 7px; color: var(--muted); }
+    .history-chart-section { padding: 18px 0; border-bottom: 1px solid var(--line); }
+    .history-legend { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 3px 0 17px; }
+    .history-legend-item { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .history-legend-value { color: var(--quiet); font-family: var(--mono); font-size: 12px; }
+    .history-swatch { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 2px; }
+    .history-swatch-temperature { background: var(--warm); }
+    .history-swatch-humidity { background: var(--humidity); }
+    .history-chart { display: block; width: 100%; height: auto; overflow: visible; }
+    .history-chart text { fill: var(--muted); font-family: var(--mono); }
+    .history-chart .chart-grid { stroke: var(--line); stroke-width: 1; }
+    .history-chart .chart-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .history-chart .chart-point { stroke: var(--ink); stroke-width: 2; }
+    .history-message { min-height: 20px; margin: 15px 0 0; color: var(--muted); font-size: 12px; }
+    .history-message[data-error="true"] { color: var(--danger); }
+
+    .ac-controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 25px 38px;
+      padding: 26px 0 22px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .ac-control-group { min-width: 0; }
+    .ac-control-group[hidden] { display: none; }
+    .ac-control-group-wide { grid-column: 1 / -1; }
+    .ac-control-label { margin-bottom: 12px; color: var(--muted); }
+
+    .choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    #fanOptions {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    #fanOptions .choice-button {
+      width: 100%;
+      min-width: 0;
+      padding: 0 4px;
+      overflow: hidden;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .choice-button {
+      min-height: 39px;
+      padding: 0 14px;
+      border: 1px solid var(--line-bright);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      transition: border-color .16s ease, color .16s ease, background .16s ease;
+    }
+
+    .choice-button:hover:not(:disabled) { border-color: var(--teal); color: var(--text); }
+    .choice-button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-muted); color: var(--teal); }
+    .choice-button:disabled { cursor: not-allowed; opacity: .58; }
+    .choice-button:focus-visible, .control-select:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+    .control-select {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      border: 1px solid var(--line-bright);
+      border-radius: 5px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .control-select:disabled { color: var(--quiet); }
+
+    .ac-controls-note { margin: 22px 0 0; color: var(--muted); font-size: 12px; }
+    .ac-property-message { min-height: 20px; margin: 13px 0 0; color: var(--danger); font-size: 11px; }
+    .ac-property-message[data-success="true"] { color: var(--mint); }
+
+    .thermostat-panel { padding: 25px 0 20px; border-top: 1px solid var(--line); }
+    .thermostat-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .thermostat-heading .eyebrow { margin-bottom: 7px; color: var(--teal); }
+    .thermostat-heading h3 { margin: 0; font-size: 17px; font-weight: 600; }
+    .thermostat-state { color: var(--quiet); font-family: var(--mono); font-size: 10px; text-transform: uppercase; }
+    .thermostat-state[data-enabled="true"] { color: var(--mint); }
+    .thermostat-description { margin: 12px 0 19px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .thermostat-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 18px; }
+    .thermostat-fields .connect-label { margin-bottom: 7px; }
+    .thermostat-input { width: 100%; }
+    .thermostat-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
+    .thermostat-toggle { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 12px; cursor: pointer; }
+    .thermostat-toggle input { width: 18px; height: 18px; accent-color: var(--mint); }
+    .thermostat-message { min-height: 18px; margin: 12px 0 0; color: var(--muted); font-size: 11px; }
+    .thermostat-message[data-error="true"] { color: var(--danger); }
+    .thermostat-message[data-success="true"] { color: var(--mint); }
+
+    .dashboard-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .room-line { display: flex; align-items: baseline; gap: 12px; }
+    .room-line .eyebrow { color: var(--quiet); }
+    .room-name { margin: 0; font-size: 17px; font-weight: 600; }
+    .dashboard-actions { display: flex; align-items: center; gap: 15px; }
+
+    .refresh-status {
+      color: var(--quiet);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(290px, .75fr);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .temperature-panel {
+      min-height: 328px;
+      padding: 37px 38px 30px 0;
+      border-right: 1px solid var(--line);
+    }
+
+    .temperature-comparison {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(112px, .55fr);
+      align-items: center;
+      gap: 20px;
+    }
+
+    .metric-label { margin-bottom: 23px; color: var(--muted); }
+
+    .temperature-reading {
+      display: flex;
+      align-items: flex-start;
+      color: var(--warm);
+      font-size: 108px;
+      font-weight: 400;
+      letter-spacing: 0;
+      line-height: .98;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .temperature-reading .unit {
+      padding: 13px 0 0 9px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 22px;
+    }
+
+    .temperature-reading .unit::first-letter { color: var(--muted); }
+
+    .overview-target {
+      min-width: 0;
+      padding-left: 22px;
+      border-left: 1px solid var(--line);
+    }
+
+    .overview-target .metric-label { margin-bottom: 14px; }
+
+    .overview-target-reading {
+      display: flex;
+      align-items: flex-start;
+      color: var(--teal);
+      font-size: 46px;
+      font-weight: 400;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .overview-target-reading span:last-child {
+      padding: 5px 0 0 3px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 14px;
+    }
+
+    .target-context { margin: 10px 0 0; color: var(--quiet); font-family: var(--mono); font-size: 9px; }
+
+    .sample-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      margin-top: 23px;
+      color: var(--quiet);
+      font-size: 10px;
+    }
+
+    .sample-meta span:first-child { color: var(--teal); }
+
+    .secondary-metrics { display: grid; grid-template-rows: 1fr 1fr; padding-left: 32px; }
+
+    .secondary-metric {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 24px 0;
+    }
+
+    .secondary-metric + .secondary-metric { border-top: 1px solid var(--line); }
+    .secondary-metric .metric-label { margin-bottom: 10px; }
+    .ac-actions { display: flex; align-items: flex-end; flex-direction: column; gap: 11px; }
+
+    .power-controls {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid var(--line-bright);
+      border-radius: 5px;
+      background: var(--power-background);
+    }
+
+    .power-button {
+      min-width: 46px;
+      min-height: 30px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      transition: background .16s ease, color .16s ease;
+    }
+
+    .power-button:hover:not(:disabled) { color: var(--text); }
+    .power-button[aria-pressed="true"] { background: var(--mint-muted); color: var(--mint); }
+    .power-button:disabled { cursor: not-allowed; opacity: .48; }
+    .power-button:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+    .state-display { display: flex; align-items: center; gap: 11px; }
+
+    .state-indicator {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      border-radius: 2px;
+      background: var(--quiet);
+    }
+
+    .state-display[data-on="true"] .state-indicator {
+      background: var(--mint);
+      box-shadow: 0 0 12px var(--state-glow);
+    }
+
+    .state-value { color: var(--muted); font-size: 29px; font-weight: 500; }
+    .state-display[data-on="true"] .state-value { color: var(--mint); }
+    .state-caption { margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+    .humidity-value { color: var(--teal); font-size: 42px; font-weight: 400; font-variant-numeric: tabular-nums; }
+    .humidity-value small { margin-left: 3px; color: var(--muted); font-family: var(--mono); font-size: 16px; }
+
+    .detail-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 22px 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .detail-cell { min-width: 0; padding: 0 22px; border-left: 1px solid var(--line); }
+    .detail-cell:first-child { padding-left: 0; border-left: 0; }
+    .detail-label { display: block; margin-bottom: 8px; color: var(--quiet); }
+    .detail-value { overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .detail-value[data-online="true"] { color: var(--mint); }
+    .detail-value[data-online="false"] { color: var(--danger); }
+    .detail-value[data-thermostat="true"] { color: var(--mint); }
+
+    .dashboard-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 16px;
+      color: var(--quiet);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .4px;
+    }
+
+    .foot-note { display: flex; align-items: center; gap: 8px; }
+    .foot-note::before { width: 5px; height: 5px; border-radius: 50%; background: var(--teal); content: ""; }
+
+    .global-message { min-height: 20px; margin: 16px 0 0; color: var(--danger); font-size: 12px; }
+    .global-message[data-success="true"] { color: var(--mint); }
+
+    @media (max-width: 720px) {
+      .topbar, .shell { width: min(100% - 36px, 520px); }
+      .topbar { min-height: 68px; }
+      .top-actions { gap: 11px; }
+      .connection-chip { font-size: 9px; }
+      .shell { padding-top: 39px; }
+      .page-heading { margin-bottom: 27px; }
+      h1 { font-size: 28px; }
+      .view-nav { margin-top: -6px; }
+      .connect-panel { grid-template-columns: 1fr; gap: 24px; padding: 23px 20px; }
+      .login-form { grid-template-columns: 1fr; }
+      .controls-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
+      .history-heading { align-items: flex-start; flex-direction: column; }
+      .target-layout { grid-template-columns: 1fr; gap: 5px; padding-top: 20px; }
+      .dial-wrap { min-height: 300px; }
+      .target-dial { width: min(285px, 76vw); }
+      .target-reading { font-size: 68px; }
+      .setpoint-panel { width: min(100%, 430px); justify-self: center; }
+      .ac-controls { grid-template-columns: 1fr; gap: 22px; padding-top: 21px; }
+      .ac-control-group-wide { grid-column: auto; }
+      .thermostat-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .thermostat-actions { align-items: flex-start; flex-direction: column; }
+      .metrics { grid-template-columns: 1fr; }
+      .temperature-panel { min-height: 0; padding: 30px 0 26px; border-right: 0; }
+      .temperature-comparison { grid-template-columns: minmax(0, 1fr) minmax(120px, .55fr); gap: 24px; }
+      .temperature-reading { font-size: 86px; }
+      .temperature-reading .unit { padding-top: 10px; font-size: 19px; }
+      .overview-target { padding-left: 20px; }
+      .overview-target-reading { font-size: 42px; }
+      .secondary-metrics { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; padding: 0; border-top: 1px solid var(--line); }
+      .secondary-metric { align-items: flex-start; flex-direction: column; gap: 7px; padding: 18px 12px 18px 0; }
+      .secondary-metric + .secondary-metric { padding-left: 15px; border-top: 0; border-left: 1px solid var(--line); }
+      .secondary-metric .metric-label { margin-bottom: 2px; }
+      .ac-actions { width: 100%; align-items: center; flex-direction: row; justify-content: space-between; }
+      .state-value { font-size: 25px; }
+      .humidity-value { font-size: 36px; }
+      .detail-cell { padding: 0 12px; }
+      .detail-cell:first-child { padding-left: 0; }
+      .detail-value { font-size: 12px; }
+    }
+
+    @media (max-width: 420px) {
+      .topbar, .shell { width: calc(100% - 28px); }
+      .brand-name { font-size: 10px; letter-spacing: 1px; }
+      .top-actions { gap: 8px; }
+      .connection-chip { gap: 6px; font-size: 8px; letter-spacing: .5px; }
+      .text-button { min-height: 32px; padding: 0 9px; font-size: 11px; }
+      .local-clock .micro-label { font-size: 9px; }
+      .connect-form { align-items: stretch; flex-direction: column; }
+      .connect-form .primary-button { width: 100%; }
+      .dashboard-heading { align-items: flex-start; gap: 12px; }
+      .view-tab { min-width: 88px; }
+      .room-line { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .dashboard-actions { flex-direction: column-reverse; align-items: flex-end; gap: 7px; }
+      .refresh-status { font-size: 8px; }
+      .detail-strip { grid-template-columns: 1fr 1fr; row-gap: 19px; }
+      .dashboard-foot { align-items: flex-start; flex-direction: column; gap: 10px; }
+    }
+
+    @media (max-width: 420px) {
+      .temperature-comparison { grid-template-columns: minmax(0, 1fr) minmax(94px, .5fr); gap: 12px; }
+      .temperature-reading { font-size: 72px; }
+      .temperature-reading .unit { padding: 8px 0 0 5px; font-size: 16px; }
+      .overview-target { padding-left: 12px; }
+      .overview-target .metric-label { margin-bottom: 11px; }
+      .overview-target-reading { font-size: 36px; }
+      .overview-target-reading span:last-child { padding-top: 4px; font-size: 11px; }
+      .target-context { font-size: 8px; }
+    }
+
+    @media (max-width: 360px) {
+      #fanOptions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <div class="identity" aria-label="Sensibo-klimaoverblik">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="brand-name">SENSIBO <span>/ KLIMA</span></span>
+      </div>
+      <div class="top-actions">
+        <div id="connectionChip" class="connection-chip" data-state="idle">
+          <span class="connection-dot" aria-hidden="true"></span>
+          <span id="connectionLabel">IKKE FORBUNDET</span>
+        </div>
+        <button id="disconnectButton" class="text-button" type="button" hidden>Afbryd</button>
+        <button id="signOutButton" class="text-button" type="button" hidden>Log ud</button>
+      </div>
+    </header>
+  </div>
+
+  <main class="shell">
+    <div class="page-heading">
+      <div>
+        <p class="page-kicker">HJEMMEKLIMA / 01</p>
+        <h1>Klimaoverblik</h1>
+      </div>
+      <div class="local-clock">
+        <span class="micro-label">LOKAL TID</span>
+        <time id="localClock">--:--</time>
+        <button id="themeToggle" class="text-button theme-toggle" type="button" aria-label="Skift til lyst tema">Lyst tema</button>
+      </div>
+    </div>
+
+    <section id="loginPanel" class="connect-panel" aria-labelledby="loginTitle">
+      <div class="connect-copy">
+        <p class="eyebrow">ADGANG TIL DASHBOARD</p>
+        <h2 id="loginTitle">Log ind</h2>
+        <p>Brug dine loginoplysninger for at se klimadata og styring.</p>
+      </div>
+      <div>
+        <form id="loginForm" class="login-form" autocomplete="on">
+          <div class="field">
+            <label class="connect-label" for="dashboardUsername">Brugernavn</label>
+            <input id="dashboardUsername" class="api-key-input" type="text" name="username" autocomplete="username" autocapitalize="off" required maxlength="64">
+          </div>
+          <div class="field">
+            <label class="connect-label" for="dashboardPassword">Adgangskode</label>
+            <input id="dashboardPassword" class="api-key-input" type="password" name="password" autocomplete="current-password" required>
+          </div>
+          <button id="loginButton" class="primary-button" type="submit">Log ind</button>
+        </form>
+        <p id="loginMessage" class="message" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="connectPanel" class="connect-panel" aria-labelledby="connectTitle" hidden>
+      <div class="connect-copy">
+        <p class="eyebrow">KONTOFORBINDELSE</p>
+        <h2 id="connectTitle">Forbind til Sensibo</h2>
+        <p>En nøgle i den lokale .env-fil gemmes på computeren. En nøgle indtastet her ligger kun i hukommelsen indtil serveren genstartes.</p>
+      </div>
+      <div>
+        <form id="connectForm" class="connect-form" autocomplete="off">
+          <div class="field">
+            <label class="connect-label" for="apiKey">Sensibo API-nøgle</label>
+            <input id="apiKey" class="api-key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Indsæt API-nøgle" required>
+          </div>
+          <button id="connectButton" class="primary-button" type="submit">Forbind</button>
+        </form>
+        <p id="connectMessage" class="message" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <nav id="viewNav" class="view-nav" role="tablist" aria-label="Klimavisninger" hidden>
+      <button id="overviewTab" class="view-tab" type="button" role="tab" aria-selected="true" aria-controls="overviewView">Overblik</button>
+      <button id="controlsTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="controlsView" tabindex="-1">Styring</button>
+      <button id="historyTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="historyView" tabindex="-1">Historik</button>
+    </nav>
+
+    <section id="dashboard" class="dashboard" aria-label="Aktuelt indeklima" hidden>
+      <div id="overviewView" class="view-panel" role="tabpanel" aria-labelledby="overviewTab">
+      <div class="dashboard-heading">
+        <div class="room-line">
+          <span class="eyebrow">RUM</span>
+          <h2 id="roomName" class="room-name">Sensibo-rum</h2>
+        </div>
+        <div class="dashboard-actions">
+          <span id="refreshStatus" class="refresh-status">KLAR</span>
+          <button id="refreshButton" class="text-button" type="button">Opdater</button>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <section class="temperature-panel" aria-labelledby="temperatureLabel">
+          <div class="temperature-comparison">
+            <div>
+              <p id="temperatureLabel" class="metric-label">RUMTEMPERATUR</p>
+              <div class="temperature-reading"><span id="temperatureValue">--.-</span><span id="temperatureUnit" class="unit">°C</span></div>
+            </div>
+            <div class="overview-target" aria-label="AC-måltemperatur">
+              <p class="metric-label">AC-MÅL</p>
+              <div class="overview-target-reading"><span id="targetValue">--</span><span id="targetOverviewUnit">°C</span></div>
+              <p class="target-context">INDSTILLING</p>
+            </div>
+          </div>
+          <div class="sample-meta">
+            <span id="sampleAge">AFVENTER MÅLING</span>
+            <span id="sampleTime">--:--</span>
+          </div>
+        </section>
+
+        <div class="secondary-metrics">
+          <section class="secondary-metric" aria-labelledby="acLabel">
+            <div>
+              <p id="acLabel" class="metric-label">AC-STATUS</p>
+              <div id="acStateDisplay" class="state-display" data-on="unknown" role="status" aria-live="polite">
+                <span class="state-indicator" aria-hidden="true"></span>
+                <span id="acStateValue" class="state-value">UKENDT</span>
+              </div>
+              <p id="acStateCaption" class="state-caption" hidden>Senest oplyst af Sensibo</p>
+            </div>
+            <div class="ac-actions">
+              <span id="acMode" class="eyebrow">TILSTAND --</span>
+              <div class="power-controls" role="group" aria-label="Indstil AC-status">
+                <button id="powerOnButton" class="power-button" type="button" aria-pressed="false" disabled>Til</button>
+                <button id="powerOffButton" class="power-button" type="button" aria-pressed="false" disabled>Fra</button>
+              </div>
+            </div>
+          </section>
+          <section class="secondary-metric" aria-labelledby="humidityLabel">
+            <div>
+              <p id="humidityLabel" class="metric-label">LUFTFUGTIGHED</p>
+              <div class="humidity-value"><span id="humidityValue">--</span><small>%</small></div>
+            </div>
+            <span class="eyebrow">INDEKLIMA</span>
+          </section>
+        </div>
+      </div>
+
+      <div class="detail-strip">
+        <div class="detail-cell">
+          <span class="detail-label">SENSORFORBINDELSE</span>
+          <span id="onlineValue" class="detail-value">--</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-label">VARMEAUTOMATIK</span>
+          <span id="thermostatOverview" class="detail-value" data-thermostat="false">FRA</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-label">OPDATERING</span>
+          <span class="detail-value">30 SEK.</span>
+        </div>
+      </div>
+
+      <div class="dashboard-foot">
+        <span class="foot-note">SENSIBO API</span>
+        <span>AC-STYRING</span>
+      </div>
+      </div>
+
+      <section id="controlsView" class="controls-view" role="tabpanel" aria-labelledby="controlsTab" hidden>
+        <div class="controls-heading">
+          <div>
+            <p class="eyebrow">AC-STYRING</p>
+            <h2>Indstil måltemperatur</h2>
+          </div>
+          <p>Justér målet, og anvend ændringen, når du er klar.</p>
+        </div>
+
+        <div class="target-layout">
+          <div id="dialWrap" class="dial-wrap" aria-label="Forhåndsvisning af måltemperatur">
+            <div id="targetDial" class="target-dial" aria-hidden="true"></div>
+            <div id="dialKnob" class="dial-knob" role="slider" tabindex="-1" aria-label="Indstil måltemperatur" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true"></div>
+            <div class="dial-center">
+              <span class="eyebrow">MÅLTEMPERATUR</span>
+              <div class="target-reading"><span id="targetDraftValue">--</span><sup>°<span id="targetUnit">C</span></sup></div>
+              <p class="current-reading">Rummet nu <span id="currentRoomTemperature">--</span></p>
+            </div>
+          </div>
+
+          <div class="setpoint-panel">
+            <p class="metric-label">MÅLTEMPERATUR</p>
+            <div class="range-control">
+              <button id="decreaseTarget" class="stepper-button" type="button" aria-label="Sænk måltemperaturen" disabled>-</button>
+              <input id="targetSlider" class="target-slider" type="range" min="0" max="100" step="0.5" value="20" aria-label="Måltemperatur" disabled>
+              <button id="increaseTarget" class="stepper-button" type="button" aria-label="Hæv måltemperaturen" disabled>+</button>
+            </div>
+            <div class="range-ends"><span id="minimumTargetLabel">--</span><span id="maximumTargetLabel">--</span></div>
+            <p id="targetRangeNote" class="range-note"></p>
+            <div class="target-actions">
+              <button id="discardTarget" class="text-button" type="button" disabled>Forkast</button>
+              <button id="applyTarget" class="primary-button" type="button" disabled>Anvend mål</button>
+            </div>
+            <p id="targetMessage" class="target-message" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="ac-controls">
+          <section id="modeGroup" class="ac-control-group ac-control-group-wide" hidden>
+            <p class="metric-label ac-control-label">TILSTAND</p>
+            <div id="modeOptions" class="choice-row" role="group" aria-label="AC-tilstand"></div>
+          </section>
+          <section id="fanGroup" class="ac-control-group ac-control-group-wide" hidden>
+            <p class="metric-label ac-control-label">BLÆSER</p>
+            <div id="fanOptions" class="choice-row" role="group" aria-label="Blæserniveau"></div>
+          </section>
+          <section id="swingGroup" class="ac-control-group" hidden>
+            <label class="metric-label ac-control-label" for="swingSelect">SVING</label>
+            <select id="swingSelect" class="control-select" aria-label="Lodret sving"></select>
+          </section>
+          <section id="horizontalGroup" class="ac-control-group" hidden>
+            <label class="metric-label ac-control-label" for="horizontalSelect">VANDRET</label>
+            <select id="horizontalSelect" class="control-select" aria-label="Vandret sving"></select>
+          </section>
+          <section id="lightGroup" class="ac-control-group" hidden>
+            <p class="metric-label ac-control-label">DISPLAYLYS</p>
+            <div id="lightOptions" class="choice-row" role="group" aria-label="Displaylys"></div>
+          </section>
+        </div>
+        <p id="acControlsUnavailable" class="ac-controls-note" hidden>Denne enhed rapporterer ikke flere AC-indstillinger.</p>
+        <p id="acPropertyMessage" class="ac-property-message" role="status" aria-live="polite"></p>
+
+        <section class="thermostat-panel" aria-labelledby="thermostatTitle">
+          <div class="thermostat-heading">
+            <div>
+              <p class="eyebrow">KLIMAREGULERING</p>
+              <h3 id="thermostatTitle">Automatisk opvarmning</h3>
+            </div>
+            <span id="thermostatState" class="thermostat-state" data-enabled="false">FRA</span>
+          </div>
+          <p class="thermostat-description">Tænd for varmen under starttemperaturen, og sluk ved den højere stoptemperatur.</p>
+          <div class="thermostat-fields">
+            <div class="field">
+              <label class="connect-label" for="thermostatStart">START OPVARMNING UNDER</label>
+              <input id="thermostatStart" class="api-key-input thermostat-input" type="number" min="0" max="40" step="0.5" value="10">
+            </div>
+            <div class="field">
+              <label class="connect-label" for="thermostatStop">STOP OPVARMNING VED</label>
+              <input id="thermostatStop" class="api-key-input thermostat-input" type="number" min="0" max="40" step="0.5" value="16">
+            </div>
+          </div>
+          <div class="thermostat-actions">
+            <label class="thermostat-toggle" for="thermostatEnabled">
+              <input id="thermostatEnabled" type="checkbox">
+              Aktiveret
+            </label>
+            <button id="saveThermostat" class="primary-button" type="button" disabled>Gem automatik</button>
+          </div>
+          <p id="thermostatMessage" class="thermostat-message" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+
+      <section id="historyView" class="history-view" role="tabpanel" aria-labelledby="historyTab" hidden>
+        <div class="history-heading">
+          <div>
+            <p class="eyebrow">SENSIBO-ARKIV</p>
+            <h2>Klimahistorik</h2>
+          </div>
+          <div class="history-period">
+            <label class="metric-label" for="historyDays">TIDSPERIODE</label>
+            <select id="historyDays" class="control-select">
+              <option value="1">24 timer</option>
+              <option value="7">7 dage</option>
+              <option value="30">30 dage</option>
+            </select>
+          </div>
+        </div>
+
+        <section class="history-chart-section" aria-label="Temperatur og luftfugtighed over tid">
+          <div class="history-legend">
+            <div class="history-legend-item"><span class="history-swatch history-swatch-temperature" aria-hidden="true"></span><span>Temperatur</span><span id="temperatureHistorySummary" class="history-legend-value">--</span></div>
+            <div class="history-legend-item"><span class="history-swatch history-swatch-humidity" aria-hidden="true"></span><span>Luftfugtighed</span><span id="humidityHistorySummary" class="history-legend-value">--</span></div>
+          </div>
+          <svg id="climateHistoryChart" class="history-chart" viewBox="0 0 800 300" role="img" aria-label="Temperatur og luftfugtighed over tid"></svg>
+        </section>
+        <p id="historyMessage" class="history-message" role="status" aria-live="polite">Vælg Historik for at hente Sensibos gemte målinger.</p>
+      </section>
+    </section>
+
+    <p id="globalMessage" class="global-message" role="alert" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const connectPanel = document.getElementById('connectPanel');
+    const loginPanel = document.getElementById('loginPanel');
+    const dashboard = document.getElementById('dashboard');
+    const viewNav = document.getElementById('viewNav');
+    const overviewView = document.getElementById('overviewView');
+    const controlsView = document.getElementById('controlsView');
+    const historyView = document.getElementById('historyView');
+    const overviewTab = document.getElementById('overviewTab');
+    const controlsTab = document.getElementById('controlsTab');
+    const historyTab = document.getElementById('historyTab');
+    const thermostatEnabledInput = document.getElementById('thermostatEnabled');
+    const thermostatStartInput = document.getElementById('thermostatStart');
+    const thermostatStopInput = document.getElementById('thermostatStop');
+    const saveThermostatButton = document.getElementById('saveThermostat');
+    const connectForm = document.getElementById('connectForm');
+    const connectButton = document.getElementById('connectButton');
+    const connectMessage = document.getElementById('connectMessage');
+    const loginForm = document.getElementById('loginForm');
+    const loginButton = document.getElementById('loginButton');
+    const loginMessage = document.getElementById('loginMessage');
+    const dashboardUsername = document.getElementById('dashboardUsername');
+    const dashboardPassword = document.getElementById('dashboardPassword');
+    const globalMessage = document.getElementById('globalMessage');
+    const connectionChip = document.getElementById('connectionChip');
+    const connectionLabel = document.getElementById('connectionLabel');
+    const disconnectButton = document.getElementById('disconnectButton');
+    const signOutButton = document.getElementById('signOutButton');
+    const themeToggle = document.getElementById('themeToggle');
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    const refreshStatus = document.getElementById('refreshStatus');
+    const targetSlider = document.getElementById('targetSlider');
+    const dialWrap = document.getElementById('dialWrap');
+    const targetDial = document.getElementById('targetDial');
+    const dialKnob = document.getElementById('dialKnob');
+    const apiKeyInput = document.getElementById('apiKey');
+    const powerOnButton = document.getElementById('powerOnButton');
+    const powerOffButton = document.getElementById('powerOffButton');
+    let lastSnapshot = null;
+    let lastHistoryData = null;
+    let powerBusy = false;
+    let targetDirty = false;
+    let targetBusy = false;
+    let acPropertyBusy = false;
+    let historyBusy = false;
+    let thermostatDirty = false;
+    let thermostatBusy = false;
+    let authenticated = false;
+    apiKeyInput.value = '';
+
+    function setTheme(theme, persist) {
+      const selectedTheme = theme === 'light' ? 'light' : 'dark';
+      const isLight = selectedTheme === 'light';
+      document.documentElement.dataset.theme = selectedTheme;
+      themeToggle.textContent = isLight ? 'Mørkt tema' : 'Lyst tema';
+      themeToggle.setAttribute('aria-label', isLight ? 'Skift til mørkt tema' : 'Skift til lyst tema');
+      themeColorMeta.content = isLight ? '#f4f7f4' : '#0b1112';
+      if (persist) {
+        try {
+          localStorage.setItem('sensiboTheme', selectedTheme);
+        } catch (error) {
+          console.warn('Theme preference could not be saved.', error);
+        }
+      }
+      if (!historyView.hidden && lastHistoryData) {
+        renderClimateHistoryChart(lastHistoryData.measurements, lastHistoryData.unit, lastHistoryData.days);
+      }
+    }
+
+    setTheme(document.documentElement.dataset.theme);
+    themeToggle.addEventListener('click', function () {
+      setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+    });
+
+    function setConnected(connected) {
+      connectPanel.hidden = !authenticated || connected;
+      dashboard.hidden = !authenticated || !connected;
+      viewNav.hidden = !authenticated || !connected;
+      disconnectButton.hidden = !authenticated || !connected;
+      signOutButton.hidden = !authenticated;
+      globalMessage.textContent = '';
+      if (!connected) {
+        connectionChip.dataset.state = 'idle';
+        connectionLabel.textContent = 'IKKE FORBUNDET';
+        setView('overview');
+      }
+    }
+
+    function setAuthenticated(value) {
+      authenticated = value;
+      loginPanel.hidden = value;
+      if (!value) {
+        lastSnapshot = null;
+        apiKeyInput.value = '';
+        setConnected(false);
+      } else {
+        setConnected(false);
+      }
+    }
+
+    function setView(view) {
+      const showControls = view === 'controls';
+      const showHistory = view === 'history';
+      overviewView.hidden = showControls || showHistory;
+      controlsView.hidden = !showControls;
+      historyView.hidden = !showHistory;
+      overviewTab.setAttribute('aria-selected', !showControls && !showHistory ? 'true' : 'false');
+      controlsTab.setAttribute('aria-selected', showControls ? 'true' : 'false');
+      historyTab.setAttribute('aria-selected', showHistory ? 'true' : 'false');
+      overviewTab.tabIndex = !showControls && !showHistory ? 0 : -1;
+      controlsTab.tabIndex = showControls ? 0 : -1;
+      historyTab.tabIndex = showHistory ? 0 : -1;
+      if (showControls && lastSnapshot) updateTargetPreview();
+      if (showHistory && lastSnapshot) loadHistory();
+    }
+
+    async function requestJson(path, options) {
+      const response = await fetch(path, Object.assign({ cache: 'no-store' }, options || {}));
+      const payload = await response.json();
+      if (!response.ok) {
+        const error = new Error(payload.error || 'Request failed.');
+        error.status = response.status;
+        error.authRequired = payload.authRequired === true;
+        throw error;
+      }
+      return payload;
+    }
+
+    function updatePowerControls(data) {
+      const available = data.online === true && !powerBusy;
+      powerOnButton.setAttribute('aria-pressed', data.acOn === true ? 'true' : 'false');
+      powerOffButton.setAttribute('aria-pressed', data.acOn === false ? 'true' : 'false');
+      powerOnButton.disabled = !available || data.acOn === true;
+      powerOffButton.disabled = !available || data.acOn === false;
+    }
+
+    function updateTargetPreview() {
+      const value = Number(targetSlider.value);
+      const minimum = Number(targetSlider.min);
+      const maximum = Number(targetSlider.max);
+      const unit = lastSnapshot ? lastSnapshot.unit || 'C' : 'C';
+      const span = maximum - minimum;
+      const progress = span > 0 ? Math.max(0, Math.min(1, (value - minimum) / span)) * 270 : 0;
+      document.getElementById('targetDraftValue').textContent = Number.isFinite(value) ? value.toFixed(unit === 'C' ? 1 : 0) : '--';
+      document.getElementById('targetUnit').textContent = unit;
+      targetDial.style.setProperty('--dial-fill', progress + 'deg');
+      const dialBounds = targetDial.getBoundingClientRect();
+      const wrapBounds = dialWrap.getBoundingClientRect();
+      const angle = (135 + progress) * Math.PI / 180;
+      const radius = dialBounds.width * .455;
+      const centerX = dialBounds.left - wrapBounds.left + dialBounds.width / 2;
+      const centerY = dialBounds.top - wrapBounds.top + dialBounds.height / 2;
+      dialKnob.style.left = centerX + Math.sin(angle) * radius + 'px';
+      dialKnob.style.top = centerY - Math.cos(angle) * radius + 'px';
+      dialKnob.setAttribute('aria-valuemin', String(minimum));
+      dialKnob.setAttribute('aria-valuemax', String(maximum));
+      dialKnob.setAttribute('aria-valuenow', String(value));
+      dialKnob.setAttribute('aria-valuetext', value.toFixed(unit === 'C' ? 1 : 0) + ' grader ' + (unit === 'C' ? 'Celsius' : 'Fahrenheit'));
+      const available = !!lastSnapshot && lastSnapshot.online === true && !targetBusy;
+      targetSlider.disabled = !available || span <= 0;
+      dialKnob.setAttribute('aria-disabled', targetSlider.disabled ? 'true' : 'false');
+      dialKnob.tabIndex = targetSlider.disabled ? -1 : 0;
+      document.getElementById('decreaseTarget').disabled = targetSlider.disabled || value <= minimum;
+      document.getElementById('increaseTarget').disabled = targetSlider.disabled || value >= maximum;
+      document.getElementById('discardTarget').disabled = !targetDirty || targetBusy;
+      document.getElementById('applyTarget').disabled = !targetDirty || !available || span <= 0;
+    }
+
+    function setDraftTarget(value) {
+      if (!lastSnapshot) return;
+      const minimum = Number(targetSlider.min);
+      const maximum = Number(targetSlider.max);
+      const step = Number(targetSlider.step) || 1;
+      const bounded = Math.max(minimum, Math.min(maximum, value));
+      const stepped = minimum + Math.round((bounded - minimum) / step) * step;
+      targetSlider.value = stepped.toFixed(step < 1 ? 1 : 0);
+      targetDirty = Number(targetSlider.value) !== Number(lastSnapshot.targetTemperature);
+      document.getElementById('targetMessage').textContent = '';
+      updateTargetPreview();
+    }
+
+    function setTargetFromDialPointer(event) {
+      const bounds = targetDial.getBoundingClientRect();
+      const centerX = bounds.left + bounds.width / 2;
+      const centerY = bounds.top + bounds.height / 2;
+      const offsetX = event.clientX - centerX;
+      const offsetY = event.clientY - centerY;
+      const angle = (Math.atan2(offsetX, -offsetY) * 180 / Math.PI + 360) % 360;
+      let progress = (angle - 135 + 360) % 360;
+      if (progress > 270) progress = progress - 270 < 360 - progress ? 270 : 0;
+      const minimum = Number(targetSlider.min);
+      const maximum = Number(targetSlider.max);
+      setDraftTarget(minimum + progress / 270 * (maximum - minimum));
+    }
+
+    function updateTargetControls(data) {
+      const minimum = Number(data.targetMinimum);
+      const maximum = Number(data.targetMaximum);
+      const hasRange = data.targetMinimum !== null && data.targetMinimum !== undefined &&
+        data.targetMaximum !== null && data.targetMaximum !== undefined &&
+        Number.isFinite(minimum) && Number.isFinite(maximum) && maximum > minimum;
+      const step = Number(data.targetStep) || (data.unit === 'C' ? 0.5 : 1);
+      const target = Number(data.targetTemperature);
+      targetSlider.min = hasRange ? String(minimum) : '0';
+      targetSlider.max = hasRange ? String(maximum) : '0';
+      targetSlider.step = String(step);
+      document.getElementById('minimumTargetLabel').textContent = hasRange ? minimum + '°' + (data.unit || 'C') : '--';
+      document.getElementById('maximumTargetLabel').textContent = hasRange ? maximum + '°' + (data.unit || 'C') : '--';
+      document.getElementById('targetRangeNote').textContent = data.targetRangeSource === 'default' ? 'Enhedens grænser mangler; standardinterval bruges.' : '';
+      document.getElementById('currentRoomTemperature').textContent = data.temperature === null || data.temperature === undefined ? '--' : Number(data.temperature).toFixed(1) + '°' + (data.unit || 'C');
+      if (!targetDirty && Number.isFinite(target)) targetSlider.value = String(target);
+      updateTargetPreview();
+      if (!hasRange) document.getElementById('targetMessage').textContent = 'Temperaturgrænser mangler for denne enhed.';
+    }
+
+    function optionLabel(value) {
+      const key = String(value).toLowerCase();
+      const labels = {
+        stopped: 'Fra',
+        rangefull: 'Auto',
+        rangecenter: 'Auto',
+        fixedleftright: 'Auto',
+        fixedtop: 'Øverst',
+        fixedmiddletop: 'Øvre midte',
+        fixedmiddle: 'Midte',
+        fixedmiddlebottom: 'Nedre midte',
+        fixedbottom: 'Nederst',
+        fixedleft: 'Venstre',
+        fixedcenterleft: 'Midt-venstre',
+        fixedcenter: 'Midte',
+        fixedcenterright: 'Midt-højre',
+        fixedright: 'Højre',
+        rangeleft: 'Sving venstre',
+        rangeright: 'Sving højre',
+        medium_low: 'Middel-lav',
+        medium_high: 'Middel-høj',
+        cool: 'Køling',
+        heat: 'Varme',
+        fan: 'Blæser',
+        dry: 'Affugtning',
+        quiet: 'Stille',
+        low: 'Lav',
+        medium: 'Middel',
+        high: 'Høj',
+        strong: 'Kraftig',
+        on: 'Til',
+        off: 'Fra'
+      };
+      if (labels[key]) return labels[key];
+      return String(value)
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_-]/g, ' ')
+        .replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
+    }
+
+    function renderChoiceGroup(groupId, containerId, property, options, currentValue, allowUnpowered) {
+      const group = document.getElementById(groupId);
+      const container = document.getElementById(containerId);
+      const values = Array.isArray(options) ? options : [];
+      group.hidden = values.length === 0;
+      container.replaceChildren();
+      values.forEach(function (value) {
+        const button = document.createElement('button');
+        const selected = value === currentValue;
+        button.type = 'button';
+        button.className = 'choice-button';
+        button.textContent = optionLabel(value);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        button.disabled = !lastSnapshot || lastSnapshot.online !== true || acPropertyBusy || selected || (!allowUnpowered && lastSnapshot.acOn !== true);
+        button.addEventListener('click', function () { updateAcProperty(property, value); });
+        container.appendChild(button);
+      });
+    }
+
+    function renderSelectGroup(groupId, selectId, property, options, currentValue) {
+      const group = document.getElementById(groupId);
+      const select = document.getElementById(selectId);
+      const values = Array.isArray(options) ? options : [];
+      group.hidden = values.length === 0;
+      select.replaceChildren();
+      values.forEach(function (value) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = optionLabel(value);
+        select.appendChild(option);
+      });
+      select.value = currentValue || '';
+      select.disabled = values.length === 0 || !lastSnapshot || lastSnapshot.online !== true || acPropertyBusy || lastSnapshot.acOn !== true;
+      select.onchange = function () { updateAcProperty(property, select.value); };
+    }
+
+    function renderAcControls(data) {
+      const options = data.acControlOptions || {};
+      renderChoiceGroup('modeGroup', 'modeOptions', 'mode', options.modes, data.mode, true);
+      renderChoiceGroup('fanGroup', 'fanOptions', 'fanLevel', options.fanLevels, data.fanLevel, false);
+      renderSelectGroup('swingGroup', 'swingSelect', 'swing', options.swing, data.swing);
+      renderSelectGroup('horizontalGroup', 'horizontalSelect', 'horizontalSwing', options.horizontalSwing, data.horizontalSwing);
+      renderChoiceGroup('lightGroup', 'lightOptions', 'light', options.light, data.light, true);
+      const hasControls = Object.keys(options).some(function (key) {
+        return Array.isArray(options[key]) && options[key].length > 0;
+      });
+      document.getElementById('acControlsUnavailable').hidden = hasControls;
+    }
+
+    function updateThermostatEditor() {
+      const start = Number(thermostatStartInput.value);
+      const stop = Number(thermostatStopInput.value);
+      const valid = Number.isFinite(start) && Number.isFinite(stop) && stop > start;
+      saveThermostatButton.disabled = !thermostatDirty || thermostatBusy || (thermostatEnabledInput.checked && !valid);
+      const message = document.getElementById('thermostatMessage');
+      if (thermostatEnabledInput.checked && Number.isFinite(start) && Number.isFinite(stop) && stop <= start) {
+        message.dataset.error = 'true';
+        message.textContent = 'Stoptemperaturen skal være højere end starttemperaturen.';
+      } else if (message.dataset.error === 'true') {
+        message.dataset.error = 'false';
+        message.textContent = '';
+      }
+    }
+
+    function renderThermostat(data) {
+      const unit = data.unit || 'C';
+      const precision = unit === 'C' ? 1 : 0;
+      const enabled = data.thermostatEnabled === true;
+      const start = data.thermostatStart === null || data.thermostatStart === undefined ? NaN : Number(data.thermostatStart);
+      const stop = data.thermostatStop === null || data.thermostatStop === undefined ? NaN : Number(data.thermostatStop);
+      if (!thermostatDirty) {
+        thermostatEnabledInput.checked = enabled;
+        thermostatStartInput.value = Number.isFinite(start) ? start.toFixed(precision) : (unit === 'C' ? '10' : '50');
+        thermostatStopInput.value = Number.isFinite(stop) ? stop.toFixed(precision) : (unit === 'C' ? '16' : '61');
+      }
+      thermostatStartInput.min = unit === 'C' ? '0' : '32';
+      thermostatStopInput.min = unit === 'C' ? '0' : '32';
+      thermostatStartInput.max = unit === 'C' ? '40' : '104';
+      thermostatStopInput.max = unit === 'C' ? '40' : '104';
+      thermostatStartInput.step = unit === 'C' ? '0.5' : '1';
+      thermostatStopInput.step = unit === 'C' ? '0.5' : '1';
+      const stateLabel = document.getElementById('thermostatState');
+      stateLabel.textContent = enabled ? 'TIL' : 'FRA';
+      stateLabel.dataset.enabled = enabled ? 'true' : 'false';
+      const overview = document.getElementById('thermostatOverview');
+      overview.textContent = enabled && Number.isFinite(start) && Number.isFinite(stop)
+        ? 'TIL · ' + start.toFixed(precision) + '° → ' + stop.toFixed(precision) + '°' + unit
+        : enabled ? 'TIL' : 'FRA';
+      overview.dataset.thermostat = enabled ? 'true' : 'false';
+      updateThermostatEditor();
+    }
+
+    function formatTime(value) {
+      if (!value) return '--:--';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '--:--';
+      return date.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatAge(seconds) {
+      if (seconds === null || seconds === undefined) return 'UKENDT MÅLETID';
+      const age = Math.max(0, Math.round(Number(seconds)));
+      if (age < 60) return 'MÅLT FOR ' + age + ' SEK. SIDEN';
+      return 'MÅLT FOR ' + Math.floor(age / 60) + ' MIN. SIDEN';
+    }
+
+    function createSvgElement(name, attributes, text) {
+      const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+      Object.keys(attributes || {}).forEach(function (key) {
+        element.setAttribute(key, attributes[key]);
+      });
+      if (text !== undefined) element.textContent = text;
+      return element;
+    }
+
+    function renderClimateHistoryChart(measurements, unit, days) {
+      const svg = document.getElementById('climateHistoryChart');
+      const themeColors = getComputedStyle(document.documentElement);
+      const temperatureColor = themeColors.getPropertyValue('--warm').trim();
+      const humidityColor = themeColors.getPropertyValue('--humidity').trim();
+      const width = 800;
+      const height = 300;
+      const displayedWidth = svg.getBoundingClientRect().width || width;
+      const chartFontSize = Math.max(11, Math.min(32, 12 * width / displayedWidth));
+      const padding = { top: 18, right: Math.max(66, chartFontSize * 4.2), bottom: 38, left: Math.max(66, chartFontSize * 4.2) };
+      const plotWidth = width - padding.left - padding.right;
+      const plotHeight = height - padding.top - padding.bottom;
+      const unitLabel = unit === 'F' ? '°F' : '°C';
+      const source = (Array.isArray(measurements) ? measurements : [])
+        .map(function (item) {
+          return {
+            time: Date.parse(item.time),
+            temperature: item.temperature === null || item.temperature === undefined ? NaN : Number(item.temperature),
+            humidity: item.humidity === null || item.humidity === undefined ? NaN : Number(item.humidity)
+          };
+        })
+        .filter(function (item) { return Number.isFinite(item.time); })
+        .sort(function (left, right) { return left.time - right.time; });
+
+      const temperatures = source.filter(function (item) { return Number.isFinite(item.temperature); });
+      const humidities = source.filter(function (item) { return Number.isFinite(item.humidity); });
+      const tempValues = temperatures.map(function (item) { return item.temperature; });
+      const humidityValues = humidities.map(function (item) { return item.humidity; });
+      const tempMin = tempValues.length ? Math.min.apply(null, tempValues) : 0;
+      const tempMax = tempValues.length ? Math.max.apply(null, tempValues) : 1;
+      const humidityMin = humidityValues.length ? Math.min.apply(null, humidityValues) : 0;
+      const humidityMax = humidityValues.length ? Math.max.apply(null, humidityValues) : 1;
+      const makeRange = function (minimum, maximum, paddingAmount) {
+        const rangePadding = minimum === maximum ? paddingAmount : (maximum - minimum) * .12;
+        return { min: minimum - rangePadding, max: maximum + rangePadding };
+      };
+      const tempRange = makeRange(tempMin, tempMax, unit === 'C' ? .5 : 1);
+      const humidityRange = makeRange(humidityMin, humidityMax, 1);
+      const firstTime = source.length ? source[0].time : 0;
+      const lastTime = source.length ? source[source.length - 1].time : 0;
+      const duration = lastTime - firstTime;
+      const pointX = function (item, index, list) {
+        return padding.left + (duration > 0 ? (item.time - firstTime) / duration : index / Math.max(1, list.length - 1)) * plotWidth;
+      };
+      const pointY = function (value, range) {
+        return padding.top + (range.max - value) / (range.max - range.min) * plotHeight;
+      };
+
+      svg.replaceChildren();
+      document.getElementById('temperatureHistorySummary').textContent = tempValues.length
+        ? tempMin.toFixed(unit === 'C' ? 1 : 0) + '–' + tempMax.toFixed(unit === 'C' ? 1 : 0) + unitLabel
+        : 'Ingen data';
+      document.getElementById('humidityHistorySummary').textContent = humidityValues.length
+        ? humidityMin.toFixed(0) + '–' + humidityMax.toFixed(0) + '%'
+        : 'Ingen data';
+
+      if (!temperatures.length && !humidities.length) {
+        svg.appendChild(createSvgElement('text', { x: width / 2, y: height / 2, 'text-anchor': 'middle', 'font-size': chartFontSize }, 'Ingen registrerede målinger i perioden'));
+        return { count: 0 };
+      }
+
+      const definitions = createSvgElement('defs');
+      const tempGradient = createSvgElement('linearGradient', { id: 'temperatureHistoryFill', x1: '0', y1: '0', x2: '0', y2: '1' });
+      tempGradient.appendChild(createSvgElement('stop', { offset: '0%', 'stop-color': temperatureColor, 'stop-opacity': '.28' }));
+      tempGradient.appendChild(createSvgElement('stop', { offset: '100%', 'stop-color': temperatureColor, 'stop-opacity': '.02' }));
+      definitions.appendChild(tempGradient);
+      const humidityGradient = createSvgElement('linearGradient', { id: 'humidityHistoryFill', x1: '0', y1: '0', x2: '0', y2: '1' });
+      humidityGradient.appendChild(createSvgElement('stop', { offset: '0%', 'stop-color': humidityColor, 'stop-opacity': '.24' }));
+      humidityGradient.appendChild(createSvgElement('stop', { offset: '100%', 'stop-color': humidityColor, 'stop-opacity': '.02' }));
+      definitions.appendChild(humidityGradient);
+      svg.appendChild(definitions);
+
+      for (let index = 0; index <= 4; index += 1) {
+        const ratio = index / 4;
+        const y = padding.top + ratio * plotHeight;
+        svg.appendChild(createSvgElement('line', { x1: padding.left, y1: y, x2: width - padding.right, y2: y, class: 'chart-grid' }));
+        if (tempValues.length) {
+          const value = tempRange.max - ratio * (tempRange.max - tempRange.min);
+          svg.appendChild(createSvgElement('text', { x: padding.left - 9, y: y + 3, 'text-anchor': 'end', 'font-size': chartFontSize }, value.toFixed(unit === 'C' ? 1 : 0) + unitLabel));
+        }
+        if (humidityValues.length) {
+          const value = humidityRange.max - ratio * (humidityRange.max - humidityRange.min);
+          svg.appendChild(createSvgElement('text', { x: width - padding.right + 9, y: y + 3, 'text-anchor': 'start', 'font-size': chartFontSize }, value.toFixed(0) + '%'));
+        }
+      }
+
+      const drawSeries = function (items, field, range, color, fillId) {
+        if (!items.length) return;
+        const sampled = items.length > 300
+          ? Array.from({ length: 300 }, function (_, index) { return items[Math.round(index * (items.length - 1) / 299)]; })
+          : items;
+        const coordinates = sampled.map(function (item, index) {
+          return { x: pointX(item, index, sampled), y: pointY(item[field], range) };
+        });
+        const linePath = coordinates.map(function (point, index) {
+          return (index === 0 ? 'M ' : 'L ') + point.x.toFixed(1) + ' ' + point.y.toFixed(1);
+        }).join(' ');
+        const firstPoint = coordinates[0];
+        const lastPoint = coordinates[coordinates.length - 1];
+        const areaPath = linePath + ' L ' + lastPoint.x.toFixed(1) + ' ' + (padding.top + plotHeight) +
+          ' L ' + firstPoint.x.toFixed(1) + ' ' + (padding.top + plotHeight) + ' Z';
+        svg.appendChild(createSvgElement('path', { d: areaPath, fill: 'url(#' + fillId + ')' }));
+        svg.appendChild(createSvgElement('path', { d: linePath, class: 'chart-line', stroke: color }));
+        const markerStride = Math.max(1, Math.floor(sampled.length / 32));
+        coordinates.forEach(function (point, index) {
+          if (index % markerStride !== 0 && index !== sampled.length - 1) return;
+          svg.appendChild(createSvgElement('circle', { cx: point.x.toFixed(1), cy: point.y.toFixed(1), r: 2.5, fill: color, class: 'chart-point' }));
+        });
+      };
+
+      drawSeries(temperatures, 'temperature', tempRange, temperatureColor, 'temperatureHistoryFill');
+      drawSeries(humidities, 'humidity', humidityRange, humidityColor, 'humidityHistoryFill');
+
+      const labelIndexes = Array.from(new Set([0, Math.floor(source.length / 2), source.length - 1]));
+      labelIndexes.forEach(function (index) {
+        const date = new Date(source[index].time);
+        const label = days === 1
+          ? date.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })
+          : date.toLocaleDateString('da-DK', { month: 'short', day: 'numeric' });
+        svg.appendChild(createSvgElement('text', { x: pointX(source[index], index, source), y: height - 8, 'text-anchor': index === 0 ? 'start' : index === source.length - 1 ? 'end' : 'middle', 'font-size': chartFontSize }, label));
+      });
+
+      return { count: source.length };
+    }
+
+    async function loadHistory() {
+      if (historyBusy || !lastSnapshot) return;
+      historyBusy = true;
+      const days = Number(document.getElementById('historyDays').value);
+      const message = document.getElementById('historyMessage');
+      const range = document.getElementById('historyDays');
+      range.disabled = true;
+      message.dataset.error = 'false';
+      message.textContent = 'Henter Sensibo-historik...';
+      try {
+        const data = await requestJson('/api/history?days=' + encodeURIComponent(days));
+        lastHistoryData = { measurements: data.measurements, unit: data.unit || 'C', days: days };
+        const chart = renderClimateHistoryChart(data.measurements, data.unit || 'C', days);
+        const count = chart.count;
+        if (count && data.source === 'sensibo') {
+          message.textContent = 'Viser Sensibos gemte målinger for de seneste 24 timer.';
+        } else if (count && data.source === 'combined') {
+          message.textContent = 'Viser Sensibo-historik og lokalt gemte målinger.';
+        } else if (count) {
+          message.textContent = 'Viser lokalt gemte målinger, indsamlet hvert ' + data.sampleIntervalMinutes + '. minut.';
+        } else if (data.sensiboHistoryStatus === 401 || data.sensiboHistoryStatus === 403) {
+          message.textContent = 'Sensibo-historik er utilgængelig; det lokale arkiv opbygges, mens dashboardet kører.';
+        } else if (days === 1) {
+          message.textContent = 'Sensibo har ikke returneret målinger endnu; lokale målinger vises, efterhånden som de indsamles.';
+        } else {
+          message.textContent = 'Ingen lokale målinger i perioden endnu. Lad dashboardet køre for at opbygge historik.';
+        }
+      } catch (error) {
+        if (error.authRequired) {
+          setAuthenticated(false);
+          return;
+        }
+        message.dataset.error = 'true';
+        message.textContent = error.message;
+      } finally {
+        historyBusy = false;
+        range.disabled = false;
+      }
+    }
+
+    function renderSnapshot(data) {
+      lastSnapshot = data;
+      const unit = data.unit || 'C';
+      document.getElementById('roomName').textContent = data.room || 'Sensibo-rum';
+      document.getElementById('temperatureValue').textContent = data.temperature === null || data.temperature === undefined ? '--.-' : Number(data.temperature).toFixed(1);
+      document.getElementById('temperatureUnit').textContent = '°' + unit;
+      document.getElementById('humidityValue').textContent = data.humidity === null || data.humidity === undefined ? '--' : Math.round(Number(data.humidity));
+      document.getElementById('sampleAge').textContent = formatAge(data.secondsAgo);
+      document.getElementById('sampleTime').textContent = formatTime(data.measuredAt);
+      document.getElementById('acStateValue').textContent = data.acOn === true ? 'TÆNDT' : data.acOn === false ? 'SLUKKET' : 'UKENDT';
+      document.getElementById('acStateDisplay').dataset.on = data.acOn === true ? 'true' : data.acOn === false ? 'false' : 'unknown';
+      document.getElementById('acStateCaption').hidden = data.online === true || typeof data.acOn !== 'boolean';
+      document.getElementById('acMode').textContent = 'TILSTAND ' + optionLabel(data.mode || '--').toUpperCase();
+      document.getElementById('targetValue').textContent = data.targetTemperature === null || data.targetTemperature === undefined ? '--' : Number(data.targetTemperature).toFixed(1);
+      document.getElementById('targetOverviewUnit').textContent = '°' + unit;
+
+      const onlineValue = document.getElementById('onlineValue');
+      onlineValue.textContent = data.online === true ? 'TILSLUTTET' : data.online === false ? 'AFBRUDT' : 'UKENDT';
+      onlineValue.dataset.online = data.online === true ? 'true' : data.online === false ? 'false' : '';
+      connectionChip.dataset.state = data.online === true ? 'online' : 'offline';
+      connectionLabel.textContent = data.online === true ? 'SENSOR TILSLUTTET' : 'SENSOR AFBRUDT';
+      updateTargetControls(data);
+      renderAcControls(data);
+      renderThermostat(data);
+      refreshStatus.textContent = 'OPDATERET ' + new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+      globalMessage.textContent = '';
+      globalMessage.dataset.success = 'false';
+      updatePowerControls(data);
+      setConnected(true);
+    }
+
+    async function setPower(turnOn) {
+      if (powerBusy || !lastSnapshot || lastSnapshot.online !== true) return;
+      powerBusy = true;
+      updatePowerControls(lastSnapshot);
+      refreshStatus.textContent = 'SENDER KOMMANDO';
+      globalMessage.dataset.success = 'false';
+      globalMessage.textContent = 'Sender kommando om at slå anlægget ' + (turnOn ? 'til' : 'fra') + '...';
+      try {
+        const data = await requestJson('/api/power', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ on: turnOn })
+        });
+        renderSnapshot(data);
+        globalMessage.dataset.success = 'true';
+        globalMessage.textContent = turnOn ? 'Anlægget er slået til.' : 'Anlægget er slået fra.';
+      } catch (error) {
+        globalMessage.dataset.success = 'false';
+        globalMessage.textContent = error.message;
+      } finally {
+        powerBusy = false;
+        if (lastSnapshot) updatePowerControls(lastSnapshot);
+      }
+    }
+
+    async function applyTargetTemperature() {
+      if (!lastSnapshot || !targetDirty || targetBusy || lastSnapshot.online !== true) return;
+      targetBusy = true;
+      updateTargetPreview();
+      const target = Number(targetSlider.value);
+      document.getElementById('targetMessage').dataset.success = 'false';
+      document.getElementById('targetMessage').textContent = 'Anvender måltemperaturen...';
+      try {
+        const data = await requestJson('/api/target-temperature', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetTemperature: target })
+        });
+        targetDirty = false;
+        renderSnapshot(data);
+        document.getElementById('targetMessage').dataset.success = 'true';
+        document.getElementById('targetMessage').textContent = 'Måltemperaturen er opdateret.';
+      } catch (error) {
+        document.getElementById('targetMessage').dataset.success = 'false';
+        document.getElementById('targetMessage').textContent = error.message;
+      } finally {
+        targetBusy = false;
+        updateTargetPreview();
+      }
+    }
+
+    async function updateAcProperty(property, value) {
+      if (!lastSnapshot || acPropertyBusy || lastSnapshot.online !== true) return;
+      acPropertyBusy = true;
+      const message = document.getElementById('acPropertyMessage');
+      message.dataset.success = 'false';
+      message.textContent = 'Opdaterer ' + optionLabel(value) + '...';
+      renderAcControls(lastSnapshot);
+      try {
+        const data = await requestJson('/api/ac-property', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ property: property, value: value })
+        });
+        renderSnapshot(data);
+        message.dataset.success = 'true';
+        message.textContent = optionLabel(value) + ' er opdateret.';
+      } catch (error) {
+        message.dataset.success = 'false';
+        message.textContent = error.message;
+      } finally {
+        acPropertyBusy = false;
+        if (lastSnapshot) renderAcControls(lastSnapshot);
+      }
+    }
+
+    async function saveThermostat() {
+      if (!lastSnapshot || thermostatBusy) return;
+      const enabled = thermostatEnabledInput.checked;
+      const start = Number(thermostatStartInput.value);
+      const stop = Number(thermostatStopInput.value);
+      if (enabled && (!Number.isFinite(start) || !Number.isFinite(stop) || stop <= start)) {
+        updateThermostatEditor();
+        return;
+      }
+
+      thermostatBusy = true;
+      updateThermostatEditor();
+      const message = document.getElementById('thermostatMessage');
+      message.dataset.success = 'false';
+      message.dataset.error = 'false';
+      message.textContent = enabled ? 'Gemmer varmeautomatik...' : 'Slår varmeautomatik fra...';
+      try {
+        const data = await requestJson('/api/thermostat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: enabled, start: start, stop: stop, unit: lastSnapshot.unit || 'C' })
+        });
+        thermostatDirty = false;
+        renderSnapshot(data);
+        message.dataset.success = 'true';
+        message.textContent = enabled ? 'Varmeautomatik er aktiveret.' : 'Varmeautomatik er slået fra.';
+      } catch (error) {
+        message.dataset.error = 'true';
+        message.textContent = error.message;
+      } finally {
+        thermostatBusy = false;
+        updateThermostatEditor();
+      }
+    }
+
+    async function refreshSnapshot() {
+      refreshStatus.textContent = 'OPDATERER';
+      try {
+        const data = await requestJson('/api/status');
+        if (data.connected === false) {
+          setConnected(false);
+          return;
+        }
+        renderSnapshot(data);
+      } catch (error) {
+        if (error.authRequired) {
+          setAuthenticated(false);
+          return;
+        }
+        refreshStatus.textContent = 'PRØVER IGEN';
+        globalMessage.textContent = error.message;
+      }
+    }
+
+    connectForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const apiKey = apiKeyInput.value.trim();
+      apiKeyInput.value = '';
+      connectMessage.dataset.error = 'false';
+      connectMessage.textContent = 'Forbinder...';
+      connectButton.disabled = true;
+      try {
+        const data = await requestJson('/api/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey: apiKey })
+        });
+        connectMessage.textContent = data.apiKeySaved === false ? 'Forbundet, men nøglen kunne ikke gemmes lokalt.' : '';
+        renderSnapshot(data);
+      } catch (error) {
+        connectMessage.dataset.error = 'true';
+        connectMessage.textContent = error.message;
+      } finally {
+        connectButton.disabled = false;
+      }
+    });
+
+    loginForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const username = dashboardUsername.value.trim();
+      const password = dashboardPassword.value;
+      dashboardPassword.value = '';
+      loginButton.disabled = true;
+      loginMessage.dataset.error = 'false';
+      loginMessage.textContent = 'Logger ind...';
+      try {
+        await requestJson('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: username, password: password })
+        });
+        loginMessage.textContent = '';
+        setAuthenticated(true);
+        await refreshSnapshot();
+      } catch (error) {
+        loginMessage.dataset.error = 'true';
+        loginMessage.textContent = error.message;
+      } finally {
+        loginButton.disabled = false;
+      }
+    });
+
+    document.getElementById('refreshButton').addEventListener('click', refreshSnapshot);
+    powerOnButton.addEventListener('click', function () { setPower(true); });
+    powerOffButton.addEventListener('click', function () { setPower(false); });
+    viewNav.addEventListener('click', function (event) {
+      const tab = event.target.closest('[role="tab"]');
+      if (tab) setView(tab === controlsTab ? 'controls' : tab === historyTab ? 'history' : 'overview');
+    });
+    viewNav.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const tabs = [overviewTab, controlsTab, historyTab];
+      const index = tabs.indexOf(event.target);
+      if (index < 0) return;
+      const offset = event.key === 'ArrowRight' ? 1 : -1;
+      const nextTab = tabs[(index + offset + tabs.length) % tabs.length];
+      setView(nextTab === controlsTab ? 'controls' : nextTab === historyTab ? 'history' : 'overview');
+      nextTab.focus();
+    });
+    targetSlider.addEventListener('input', function () { setDraftTarget(Number(targetSlider.value)); });
+    let dialDragging = false;
+    dialWrap.addEventListener('pointerdown', function (event) {
+      if (targetSlider.disabled || !event.target.closest('#targetDial, #dialKnob')) return;
+      event.preventDefault();
+      dialDragging = true;
+      dialWrap.setPointerCapture(event.pointerId);
+      setTargetFromDialPointer(event);
+    });
+    dialWrap.addEventListener('pointermove', function (event) {
+      if (dialDragging) setTargetFromDialPointer(event);
+    });
+    dialWrap.addEventListener('pointerup', function (event) {
+      if (!dialDragging) return;
+      dialDragging = false;
+      if (dialWrap.hasPointerCapture(event.pointerId)) dialWrap.releasePointerCapture(event.pointerId);
+    });
+    dialWrap.addEventListener('pointercancel', function () { dialDragging = false; });
+    dialKnob.addEventListener('keydown', function (event) {
+      const step = Number(targetSlider.step) || 1;
+      const current = Number(targetSlider.value);
+      const keys = {
+        ArrowDown: current - step,
+        ArrowLeft: current - step,
+        ArrowUp: current + step,
+        ArrowRight: current + step,
+        PageDown: current - step * 10,
+        PageUp: current + step * 10,
+        Home: Number(targetSlider.min),
+        End: Number(targetSlider.max)
+      };
+      if (keys[event.key] === undefined) return;
+      event.preventDefault();
+      setDraftTarget(keys[event.key]);
+    });
+    document.getElementById('decreaseTarget').addEventListener('click', function () {
+      setDraftTarget(Number(targetSlider.value) - Number(targetSlider.step));
+    });
+    document.getElementById('increaseTarget').addEventListener('click', function () {
+      setDraftTarget(Number(targetSlider.value) + Number(targetSlider.step));
+    });
+    document.getElementById('discardTarget').addEventListener('click', function () {
+      if (!lastSnapshot) return;
+      targetDirty = false;
+      targetSlider.value = String(lastSnapshot.targetTemperature);
+      document.getElementById('targetMessage').textContent = '';
+      updateTargetPreview();
+    });
+    document.getElementById('applyTarget').addEventListener('click', applyTargetTemperature);
+    document.getElementById('historyDays').addEventListener('change', loadHistory);
+    [thermostatEnabledInput, thermostatStartInput, thermostatStopInput].forEach(function (input) {
+      input.addEventListener('change', function () {
+        thermostatDirty = true;
+        updateThermostatEditor();
+      });
+    });
+    saveThermostatButton.addEventListener('click', saveThermostat);
+
+    disconnectButton.addEventListener('click', async function () {
+      try {
+        await requestJson('/api/disconnect', { method: 'POST' });
+        setConnected(false);
+        connectMessage.textContent = 'Forbindelsen er afbrudt.';
+      } catch (error) {
+        globalMessage.textContent = error.message;
+      }
+    });
+
+    signOutButton.addEventListener('click', async function () {
+      try {
+        await requestJson('/api/logout', { method: 'POST' });
+      } catch (error) {
+        globalMessage.textContent = error.message;
+      }
+      setAuthenticated(false);
+      loginMessage.textContent = 'Du er logget ud.';
+    });
+
+    async function initializeSession() {
+      try {
+        const session = await requestJson('/api/session');
+        setAuthenticated(session.authenticated === true);
+        if (session.authenticated) await refreshSnapshot();
+      } catch (error) {
+        loginMessage.dataset.error = 'true';
+        loginMessage.textContent = 'Kunne ikke kontrollere loginstatus.';
+      }
+    }
+
+    function updateClock() {
+      document.getElementById('localClock').textContent = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    window.addEventListener('resize', function () {
+      if (lastSnapshot) updateTargetPreview();
+    });
+    setInterval(function () {
+      if (!dashboard.hidden) refreshSnapshot();
+    }, 30000);
+    initializeSession();
+  </script>
+</body>
+</html>

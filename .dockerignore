@@ -1,0 +1,11 @@
+.env
+.env.*
+.venv
+.vscode
+__pycache__
+*.pyc
+*.log
+logs
+data
+certs
+history-migration.sqlite3

@@ -1,0 +1,32 @@
+[Unit]
+Description=Sensibo HTTPS dashboard and health supervisor
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=sensibo
+Group=sensibo
+WorkingDirectory=/opt/sensibo-dashboard
+Environment=HOME=/opt/sensibo-dashboard/data
+Environment=PYTHONUNBUFFERED=1
+Environment=SENSIBO_CONFIG_DIR=/opt/sensibo-dashboard/data/config
+Environment=SENSIBO_DASHBOARD_HOST=127.0.0.1
+Environment=SENSIBO_DASHBOARD_PORT=8765
+Environment=SENSIBO_HEALTHCHECK_URL=http://127.0.0.1:8765/
+Environment=DASHBOARD_COOKIE_SECURE=true
+ExecStart=/opt/sensibo-dashboard/.venv/bin/python /opt/sensibo-dashboard/dashboard_supervisor.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=35
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/sensibo-dashboard/data
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

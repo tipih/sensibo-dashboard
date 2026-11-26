@@ -1,0 +1,25 @@
+.env
+.env.*
+*.env
+.local-config/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+
+# Runtime data, credentials, certificates, and backups are not source files.
+data/
+certs/
+logs/
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
