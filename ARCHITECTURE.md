@@ -57,16 +57,19 @@ is HttpOnly and SameSite=Strict; it is Secure for direct HTTPS or when
 uses the proxy's loopback address for its per-client login lockout rather than
 the original client's address, so failed logins can affect other users.
 
-The current systemd setup stores configuration and runtime data under `data/`
-and certificates under `certs/`; these are excluded from Git. The supervisor
-checks the backend rather than nginx, so a healthy backend does not by itself
-prove external HTTPS is available.
+The current systemd setup stores configuration and runtime data under `data/`;
+nginx uses Certbot-managed certificates under `/etc/letsencrypt/`. The
+alternative Docker configuration uses `certs/`. Runtime data and certificates
+are excluded from Git. The supervisor checks the backend rather than nginx, so
+a healthy backend does not by itself prove external HTTPS is available.
 
 ## Deployment and trust boundaries
 
 In the current LXC, nginx terminates TLS and forwards to
 `127.0.0.1:8765`; systemd runs the backend as the `sensibo` account. The
 alternative Compose configuration serves TLS directly from the application.
-Access controls, firewall rules, certificate renewal, and secure backups remain
-deployment responsibilities. The current certificate renewal is manual; see
+Certbot uses HTTP-01 on public port 80 and a systemd timer for renewal; a deploy
+hook tests and reloads nginx after success. Port 80 serves ACME challenges only.
+Maintaining public port 80 reachability, access controls, firewall rules, and
+secure backups remains a deployment responsibility. See
 [DEPLOYMENT.md](DEPLOYMENT.md).

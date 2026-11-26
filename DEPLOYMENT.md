@@ -20,11 +20,11 @@ login, history, and Sensibo connectivity still need separate confirmation.
 
 After the nginx switch, access the dashboard as
 `https://rahrnet.duckdns.org:8443/`, with LAN DNS resolving that name to
-`192.168.0.2`. The copied certificate does not cover the IP address and expires
-on December 19, 2026. Certificate renewal is not automated on this LXC yet:
-install renewed files with the ownership below, restart nginx, and verify the
-new expiry before that date. Do not bypass browser certificate warnings or
-change public DNS/router forwarding just to enable LAN access.
+`192.168.0.2`. The Let's Encrypt certificate does not cover the IP address.
+Certbot renews it on this LXC using HTTP-01; public TCP port 80 must continue
+to reach this LXC for future renewals. Nginx serves only ACME challenge files
+on port 80 and returns 404 for other paths. Do not bypass browser certificate
+warnings.
 
 Application files live in `/opt/sensibo-dashboard`, configuration in
 `data/config/.env`, history in
@@ -42,7 +42,7 @@ modules together with `dashboard_supervisor.py` when deploying an update.
 ### Install native service
 
 After securely copying the application, `sensibo-dashboard.service`, `web/`,
-configuration, history, and certificate files into this layout, run as root
+configuration and history into this layout, run as root
 on the LXC. Do not copy secrets into the application root. The existing
 Windows installation must remain available until verification completes.
 
@@ -58,10 +58,6 @@ chmod 644 sensibo_dashboard.py sensibo_api.py dashboard_config.py dashboard_hist
 chown -R sensibo:sensibo data
 find data -type d -exec chmod 700 {} +
 find data -type f -exec chmod 600 {} +
-chown root:sensibo certs certs/fullchain.pem certs/privkey.pem
-chmod 750 certs
-chmod 644 certs/fullchain.pem
-chmod 640 certs/privkey.pem
 install -m 644 sensibo-dashboard.service /etc/systemd/system/sensibo-dashboard.service
 systemd-analyze verify /etc/systemd/system/sensibo-dashboard.service
 systemctl daemon-reload
@@ -89,7 +85,7 @@ connectivity after the restart. Only then retire the Windows dashboard and
 monitor. Updating application files requires `systemctl restart
 sensibo-dashboard`; update the virtual environment only when dependencies
 change. After changing nginx configuration, run `nginx -t` and reload nginx.
-Back up the configuration and private key securely, and use an
+Back up the configuration and certificate state securely, and use an
 SQLite-consistent snapshot for live history backups. Stopping the service
 before a full `data/` backup is another option.
 
@@ -97,19 +93,28 @@ before a full `data/` backup is another option.
 
 The nginx configuration in `nginx/sensibo-dashboard.conf` terminates HTTPS on
 `192.168.0.2:8443` and proxies to the dashboard's HTTP listener on
-`127.0.0.1:8765`. The native service uses a Secure session cookie even though
+`127.0.0.1:8765`. It also serves HTTP-01 challenges on port 80. The native
+service uses a Secure session cookie even though
 its local backend connection is HTTP. Keep the Windows dashboard available
 until the external URL, login, history, and Sensibo connectivity have all been
 verified.
 
-For a new installation, install nginx and enable the site from this project as
-root on the LXC. Skip the `ln -s` command if the site link already exists:
+For a new installation, install nginx and Certbot and create the webroot first.
+The full nginx config cannot pass `nginx -t` until the certificate exists.
+Temporarily configure nginx with only the port-80 server block from this
+project's config, make sure public port 80 reaches it, and obtain a Let's
+Encrypt certificate for `rahrnet.duckdns.org` with Certbot's webroot mode using
+`/var/lib/letsencrypt`. This saves the same webroot method for later renewals.
+Then enable the full site from this project as root on the LXC. Skip the
+`ln -s` command if the site link already exists:
 
 ```sh
-apt-get install -y nginx
+apt-get install -y nginx certbot
+install -d -m 755 /var/lib/letsencrypt/.well-known/acme-challenge
 install -m 644 /opt/sensibo-dashboard/nginx/sensibo-dashboard.conf /etc/nginx/sites-available/sensibo-dashboard
 ln -s /etc/nginx/sites-available/sensibo-dashboard /etc/nginx/sites-enabled/sensibo-dashboard
 unlink /etc/nginx/sites-enabled/default
+install -m 755 /opt/sensibo-dashboard/nginx/reload-certbot.sh /etc/letsencrypt/renewal-hooks/deploy/reload-sensibo-nginx
 nginx -t
 ```
 
@@ -117,10 +122,9 @@ The `unlink` command removes Ubuntu's default port-80 site; skip it if that
 site is already disabled or is intentionally in use.
 
 In the LXC's `data/config/.env`, remove any `DASHBOARD_TLS_CERT` and
-`DASHBOARD_TLS_KEY` entries so the app uses HTTP only on loopback. Keep the
-certificate files in `certs/`; nginx uses them for HTTPS. Install the updated
-application and `sensibo-dashboard.service` from this project, then switch the
-listeners:
+`DASHBOARD_TLS_KEY` entries so the app uses HTTP only on loopback. Nginx uses
+the Certbot-managed certificate for HTTPS. Install the updated application and
+`sensibo-dashboard.service` from this project, then switch the listeners:
 
 ```sh
 systemd-analyze verify /opt/sensibo-dashboard/sensibo-dashboard.service
@@ -138,10 +142,40 @@ curl --fail --resolve rahrnet.duckdns.org:8443:192.168.0.2 https://rahrnet.duckd
 curl --fail http://127.0.0.1:8765/api/session
 ```
 
-The listener list should show nginx on `192.168.0.2:8443` and the dashboard on
-`127.0.0.1:8765`, not a dashboard listener on `0.0.0.0:8443`. Confirm browser
-login, history, and Sensibo connectivity. Do not configure public DNS or router
-port forwarding as part of this LAN-only change.
+The listener list should show nginx on `192.168.0.2:80` and
+`192.168.0.2:8443`, and the dashboard on `127.0.0.1:8765`, not a dashboard
+listener on `0.0.0.0:8443`. Confirm browser login, history, and Sensibo
+connectivity.
+
+### Certificate renewal
+
+The active certificate is managed under
+`/etc/letsencrypt/live/rahrnet.duckdns.org/`. The enabled `certbot.timer`
+runs Certbot periodically; it renews when the certificate is due and the
+installed deploy hook tests and reloads nginx after successful renewal.
+Certbot's saved renewal configuration uses the nginx webroot
+`/var/lib/letsencrypt`. Keep public DNS and the router forwarding for TCP port
+80 working, or renewal will fail. HTTPS dashboard traffic continues on 8443.
+
+```sh
+systemctl status certbot.timer --no-pager
+certbot certificates
+certbot renew --dry-run --no-random-sleep-on-renew
+nginx -t
+```
+
+Certbot 1.21's dry run does not run deploy hooks. To test the installed nginx
+hook separately as root, run:
+
+```sh
+RENEWED_LINEAGE=/etc/letsencrypt/live/rahrnet.duckdns.org /etc/letsencrypt/renewal-hooks/deploy/reload-sensibo-nginx
+```
+
+Check the certificate served externally after renewal, and investigate Certbot
+or nginx failures promptly. Protect `/etc/letsencrypt/` backups because they
+include private keys and account credentials. The previously copied files in
+`certs/` are not used by nginx; the alternative Docker configuration still
+expects its own certificate files there.
 
 Docker is not required for native operation. Disable the Docker daemon/socket
 and containerd only after checking no other workloads depend on them. Keep

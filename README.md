@@ -9,7 +9,21 @@ constant in `sensibo_api.py`.
 
 The existing Ubuntu LXC deployment runs the dashboard as a systemd service
 behind nginx. Nginx serves HTTPS on port 8443; the Python backend listens on
-loopback. See [DEPLOYMENT.md](DEPLOYMENT.md) for deployment, certificate renewal,
+loopback. Certbot renews the certificate using an HTTP challenge on port 80.
+Public port 80 must remain forwarded to the LXC for renewal; nginx returns
+404 for non-challenge HTTP requests. The dashboard remains on HTTPS port 8443.
+
+To check renewal on the LXC, run as root:
+
+```sh
+systemctl list-timers certbot.timer
+certbot certificates
+journalctl -u certbot.service --no-pager -n 50
+```
+
+Certbot checks periodically and reloads nginx after successful renewal. No
+separate expiry or renewal-failure alert is currently configured.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for deployment, certificate renewal,
 backups, and operations. Docker Compose is an alternative for compatible
 environments, not the current LXC setup.
 
