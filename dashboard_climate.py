@@ -7,7 +7,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from dashboard_config import config_file_path
-from sensibo_api import DashboardError, get_sensor_pod, set_climate_react_enabled
+from sensibo_api import DashboardError, get_sensor_pod, set_climate_react_enabled, set_sensor_power
 
 
 LOGGER = logging.getLogger("sensibo_dashboard")
@@ -53,9 +53,10 @@ class ClimatePause:
             self.pending = json.loads(self.path.read_text(encoding="utf-8"))
             if self.pending is not None and (
                 not isinstance(self.pending, dict)
-                or set(self.pending) != {"podId"}
+                or set(self.pending) not in ({"podId"}, {"podId", "stopPending"})
                 or not isinstance(self.pending["podId"], str)
                 or not self.pending["podId"]
+                or ("stopPending" in self.pending and self.pending["stopPending"] is not True)
             ):
                 raise ValueError("Invalid Climate React pause recovery state")
 
@@ -111,14 +112,18 @@ class ClimatePause:
                 raise DashboardError(502, "Sensibo did not report Climate React status.")
 
             if paused:
-                if not enabled:
-                    return
-                if self.pending is None:
-                    # Persist before the API call so a crash cannot lose the resume.
+                if enabled:
+                    # Persist both actions before disabling so a crash cannot lose the stop.
+                    self._save({"podId": pod_id, "stopPending": True})
+                    set_climate_react_enabled(api_key, pod, False)
+                    LOGGER.info("Climate React paused until %s Europe/Copenhagen; AC stop pending",
+                                self.settings["end"])
+                if self.pending is not None and self.pending.get("stopPending"):
+                    snapshot = set_sensor_power(api_key, False)
+                    if snapshot.get("acOn") is not False:
+                        raise DashboardError(502, "Sensibo har endnu ikke bekræftet, at anlægget er slukket.")
                     self._save({"podId": pod_id})
-                set_climate_react_enabled(api_key, pod, False)
-                LOGGER.info("Climate React paused until %s Europe/Copenhagen; AC power unchanged",
-                            self.settings["end"])
+                    LOGGER.info("AC stop confirmed after scheduled Climate React pause")
             else:
                 if not enabled:
                     set_climate_react_enabled(api_key, pod, True)

@@ -482,7 +482,10 @@
     .history-swatch { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 2px; }
     .history-swatch-temperature { background: var(--warm); }
     .history-swatch-humidity { background: var(--humidity); }
-    .history-chart { display: block; width: 100%; height: auto; overflow: visible; }
+    .history-chart { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+    .history-chart:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+    .history-chart .chart-cursor { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 4; pointer-events: none; }
+    .history-cursor-readout { display: block; min-height: 36px; margin-top: 12px; color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 1.6; }
     .history-chart text { fill: var(--muted); font-family: var(--mono); }
     .history-chart .chart-grid { stroke: var(--line); stroke-width: 1; }
     .history-chart .chart-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -1103,7 +1106,7 @@
             <span id="pauseState" class="thermostat-state" data-enabled="false">--</span>
           </div>
           <p class="thermostat-description">Alle tider er dansk tid, også ved sommertid. En sluttid før starttid betyder, at pausen fortsætter til næste dag.</p>
-          <p class="thermostat-description">Pausen slukker ikke anlægget. Allerede startet varme kan fortsætte uden automatisk stop ved stoptemperaturen. Når pausen slutter eller slås fra, genaktiveres Climate React kun, hvis den daglige pause havde deaktiveret den. Ændringer træder i kraft inden for ca. 30 sekunder, hvis Sensibo er tilgængelig.</p>
+          <p class="thermostat-description">Når den daglige pause deaktiverer Climate React, sendes også en slukkommando til anlægget, så igangværende varme stoppes. Manuel deaktivering med Gem automatik sender ikke en slukkommando. Når pausen slutter eller slås fra, genaktiveres Climate React kun, hvis den daglige pause havde deaktiveret den; der sendes ingen tændkommando. Ændringer træder i kraft inden for ca. 30 sekunder, hvis Sensibo er tilgængelig.</p>
           <div class="thermostat-fields">
             <div class="field">
               <label class="connect-label" for="pauseStart">PAUSE FRA</label>
@@ -1146,7 +1149,8 @@
             <div class="history-legend-item"><span class="history-swatch history-swatch-temperature" aria-hidden="true"></span><span>Temperatur</span><span id="temperatureHistorySummary" class="history-legend-value">--</span></div>
             <div class="history-legend-item"><span class="history-swatch history-swatch-humidity" aria-hidden="true"></span><span>Luftfugtighed</span><span id="humidityHistorySummary" class="history-legend-value">--</span></div>
           </div>
-          <svg id="climateHistoryChart" class="history-chart" viewBox="0 0 800 300" role="img" aria-label="Temperatur og luftfugtighed over tid"></svg>
+          <svg id="climateHistoryChart" class="history-chart" viewBox="0 0 800 300" role="group" tabindex="0" aria-label="Temperatur og luftfugtighed over tid. Brug venstre og højre piletast til at vælge en måling." aria-describedby="historyCursorReadout"></svg>
+          <output id="historyCursorReadout" class="history-cursor-readout" aria-live="polite">Flyt musen eller træk vandret med fingeren for at se tidspunkt og målinger.</output>
         </section>
         <p id="historyMessage" class="history-message" role="status" aria-live="polite">Vælg Historik for at hente Sensibos gemte målinger.</p>
       </section>
@@ -1661,6 +1665,15 @@
       };
 
       svg.replaceChildren();
+      svg.onpointerdown = null;
+      svg.onpointermove = null;
+      svg.onpointerup = null;
+      svg.onpointercancel = null;
+      svg.onpointerleave = null;
+      svg.onkeydown = null;
+      const readout = document.getElementById('historyCursorReadout');
+      const cursorHint = 'Flyt musen eller træk vandret med fingeren for at se tidspunkt og målinger.';
+      readout.textContent = cursorHint;
       document.getElementById('temperatureHistorySummary').textContent = tempValues.length
         ? tempMin.toFixed(unit === 'C' ? 1 : 0) + '–' + tempMax.toFixed(unit === 'C' ? 1 : 0) + unitLabel
         : 'Ingen data';
@@ -1669,6 +1682,7 @@
         : 'Ingen data';
 
       if (!temperatures.length && !humidities.length) {
+        readout.textContent = 'Ingen målinger at vælge.';
         svg.appendChild(createSvgElement('text', { x: width / 2, y: height / 2, 'text-anchor': 'middle', 'font-size': chartFontSize }, 'Ingen registrerede målinger i perioden'));
         return { count: 0 };
       }
@@ -1733,6 +1747,94 @@
           : date.toLocaleDateString('da-DK', { month: 'short', day: 'numeric' });
         svg.appendChild(createSvgElement('text', { x: pointX(source[index], index, source), y: height - 8, 'text-anchor': index === 0 ? 'start' : index === source.length - 1 ? 'end' : 'middle', 'font-size': chartFontSize }, label));
       });
+
+      const cursorSamples = source.filter(function (item) {
+        return Number.isFinite(item.temperature) || Number.isFinite(item.humidity);
+      });
+      const cursor = createSvgElement('g', { display: 'none', 'pointer-events': 'none', 'aria-hidden': 'true' });
+      const cursorLine = createSvgElement('line', {
+        y1: padding.top, y2: padding.top + plotHeight, class: 'chart-cursor'
+      });
+      const temperatureMarker = createSvgElement('circle', { r: 5, fill: temperatureColor, class: 'chart-point' });
+      const humidityMarker = createSvgElement('circle', { r: 5, fill: humidityColor, class: 'chart-point' });
+      cursor.append(cursorLine, temperatureMarker, humidityMarker);
+      svg.appendChild(cursor);
+      let selectedIndex = -1;
+      let activePointer = null;
+      const selectSample = function (index) {
+        selectedIndex = index;
+        const sample = cursorSamples[index];
+        const x = pointX(sample, source.indexOf(sample), source);
+        cursor.setAttribute('display', 'inline');
+        cursorLine.setAttribute('x1', x);
+        cursorLine.setAttribute('x2', x);
+        [[temperatureMarker, sample.temperature, tempRange], [humidityMarker, sample.humidity, humidityRange]].forEach(function (series) {
+          const marker = series[0];
+          marker.setAttribute('display', Number.isFinite(series[1]) ? 'inline' : 'none');
+          if (Number.isFinite(series[1])) {
+            marker.setAttribute('cx', x);
+            marker.setAttribute('cy', pointY(series[1], series[2]));
+          }
+        });
+        const time = new Date(sample.time).toLocaleString('da-DK', {
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        readout.textContent = time + ' · Temperatur: ' +
+          (Number.isFinite(sample.temperature) ? sample.temperature.toFixed(unit === 'C' ? 1 : 0) + unitLabel : '--') +
+          ' · Luftfugtighed: ' + (Number.isFinite(sample.humidity) ? sample.humidity.toFixed(0) + '%' : '--');
+      };
+      const selectPointer = function (event) {
+        const matrix = svg.getScreenCTM();
+        if (!matrix) return;
+        const point = svg.createSVGPoint();
+        point.x = event.clientX;
+        point.y = event.clientY;
+        const x = point.matrixTransform(matrix.inverse()).x;
+        const ratio = Math.max(0, Math.min(1, (x - padding.left) / plotWidth));
+        const time = firstTime + ratio * duration;
+        let low = 0;
+        let high = cursorSamples.length - 1;
+        while (low < high) {
+          const middle = Math.floor((low + high) / 2);
+          if (cursorSamples[middle].time < time) low = middle + 1;
+          else high = middle;
+        }
+        if (low > 0 && time - cursorSamples[low - 1].time <= cursorSamples[low].time - time) low -= 1;
+        selectSample(low);
+      };
+      svg.onpointerdown = function (event) {
+        if (!event.isPrimary || event.button !== 0) return;
+        activePointer = event.pointerId;
+        svg.setPointerCapture(event.pointerId);
+        selectPointer(event);
+      };
+      svg.onpointermove = function (event) {
+        if (activePointer === event.pointerId || (activePointer === null && event.pointerType === 'mouse')) selectPointer(event);
+      };
+      const releasePointer = function (event) {
+        if (activePointer !== event.pointerId) return;
+        activePointer = null;
+        if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+      };
+      svg.onpointerup = function (event) {
+        if (activePointer === event.pointerId) selectPointer(event);
+        releasePointer(event);
+      };
+      svg.onpointercancel = releasePointer;
+      svg.onpointerleave = function (event) {
+        if (event.pointerType !== 'mouse' || activePointer !== null) return;
+        cursor.setAttribute('display', 'none');
+        selectedIndex = -1;
+        readout.textContent = cursorHint;
+      };
+      svg.onkeydown = function (event) {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const index = event.key === 'Home' ? 0 : event.key === 'End' ? cursorSamples.length - 1 :
+          selectedIndex < 0 ? 0 : selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1);
+        selectSample(Math.max(0, Math.min(cursorSamples.length - 1, index)));
+      };
 
       return { count: source.length };
     }

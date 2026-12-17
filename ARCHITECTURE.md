@@ -61,11 +61,17 @@ uses the proxy's loopback address for its per-client login lockout rather than
 the original client's address, so failed logins can affect other users.
 
 The climate scheduler checks every 30 seconds and runs independently of browser
-requests. It changes only Climate React's enabled flag, never AC power or its
-thresholds. Pending resumes are atomically persisted beside `.env` in
-`climate-pause.json` before the disable request. Dashboard thermostat writes
-share the scheduler's lock; a manual disable cancels the pending resume and an
-enable during the pause is rejected. Sensibo app changes are not serialized
+requests. When it disables Climate React for a daily pause, it then sends
+AC-off to stop ongoing heating. It never changes temperature thresholds or
+sends AC-on. Pending resumes are atomically persisted beside `.env` in
+`climate-pause.json` before the disable request, together with
+`stopPending: true` until Sensibo reports AC-off. Failed or unconfirmed stops
+are retried while the pause applies, including after a restart. Confirmed stops are not
+repeated unless Climate React is enabled again during the pause. Legacy
+recovery state containing only `podId` remains supported.
+Dashboard thermostat writes share the scheduler's lock; a manual disable
+cancels the pending resume and an enable during the pause is rejected.
+Sensibo app changes are not serialized
 with this lock. Both temperature rules are inactive during the pause.
 The authenticated `/api/climate-pause` GET/POST routes expose status and save
 the enabled flag and minute-precision start/end times from Styring. Settings
@@ -73,6 +79,14 @@ are atomically persisted in `climate-pause-settings.json` under the same lock.
 Overnight windows are supported; equal start/end times are rejected. Disabling
 or moving the pause outside the current time preserves any pending resume
 until the worker confirms restoration, including across restarts.
+An unfinished stop is not sent after the pause ends or is disabled. A manual
+Climate React disable cancels recovery state without sending AC-off; Climate
+React that was already disabled when the pause began is not stopped or resumed.
+Resuming only restores Climate React's enabled flag; temperature-triggered
+AC-on remains Sensibo's responsibility. Sensibo documents a 90-second condition
+check, separate from the dashboard's 30-second reconciliation loop. Immediate
+action when resuming below the lower threshold has not been verified on the
+device; no local threshold evaluation or forced AC-on is implemented.
 
 The pause POST body contains exactly `enabled` (boolean), `start`, and `end`
 (`HH:MM` strings). GET and successful POST responses return those fields plus
@@ -82,6 +96,14 @@ settings persistence errors are logged and return 500 without changing the
 in-memory settings. The browser keeps unsaved edits during status refreshes
 and uses native time inputs; regional AM/PM formatting does not affect the
 server's Copenhagen timezone.
+
+The SVG history graph handles mouse, touch, and keyboard input in the browser.
+Pointer coordinates are transformed into SVG coordinates before selecting the
+nearest timestamp from the full-resolution series. The cursor's date/time and
+readings appear in a live readout below the graph; missing values are not
+interpolated. Horizontal touch dragging uses pointer capture while `pan-y`
+keeps vertical page scrolling available. No additional API calls are needed
+when moving the cursor.
 
 The current systemd setup stores configuration and runtime data under `data/`;
 nginx uses Certbot-managed certificates under `/etc/letsencrypt/`. The

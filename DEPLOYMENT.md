@@ -103,6 +103,21 @@ do not survive a restart. Open **Styring > Daglig pause**, confirm the saved
 times and enabled flag, and use **Gem pause** for changes. Applying a pause
 change can affect Climate React on the next 30-second check, so do not change
 live settings solely as a health check.
+When the daily pause disables Climate React it now also sends AC-off; this is
+not a repeated power-off lockout. Unconfirmed stop commands are persisted and
+retried only while the pause still applies. Manual Climate React disable
+remains separate and does not send AC-off. Restart the backend after deploying
+this behaviour; updating the page alone does not update the scheduler.
+
+For the default 16:00-21:00 Copenhagen schedule, observe the scheduled stop
+around 16:00 and Climate React restoration around 21:00 without changing live
+thresholds for a test. Record the room temperature and AC state at resume,
+especially if already below the lower threshold. Sensibo documents condition
+checks every 90 seconds; whether enabling below a threshold acts without a
+fresh crossing still needs device observation. The dashboard sends no AC-on
+at resume. Review the graph cursor and logs before adjusting this behaviour.
+Reload the dashboard on phones after frontend updates so an old open page
+does not hide the new graph interaction.
 
 Disabled, blank time fields with **Siden blev ikke fundet** indicate that the
 new page could not load `/api/climate-pause`, for example because the Python
