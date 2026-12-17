@@ -6,6 +6,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from dashboard_config import load_api_key, load_config, setup_auth
+from dashboard_climate import ClimatePause
 from dashboard_history import start_history_collector
 from dashboard_http import DashboardHandler, DashboardServer
 
@@ -96,6 +97,8 @@ def main():
     server.cookie_secure = server.secure_transport or load_config("DASHBOARD_COOKIE_SECURE").lower() in ("1", "true", "yes")
     server.sessions = {}
     server.failed_logins = {}
+    server.climate_pause = ClimatePause()
+    server.climate_pause.start(server)
     start_history_collector(server)
     scheme = "https" if server.secure_transport else "http"
     LOGGER.info("Sensibo-dashboard lytter på %s://%s:%s/", scheme, host, port)
@@ -104,6 +107,8 @@ def main():
     except KeyboardInterrupt:
         LOGGER.info("Stopper Sensibo-dashboard.")
     finally:
+        server.climate_pause.stop_event.set()
+        server.climate_pause.thread.join(timeout=30)
         server.server_close()
 
 

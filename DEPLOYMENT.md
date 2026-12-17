@@ -35,9 +35,16 @@ failures cause an exit, and systemd restarts it. Systemd also starts it at boot.
 
 The Python application is split into `sensibo_dashboard.py` (entry point and
 startup), `dashboard_http.py` (HTTP routes), `sensibo_api.py` (Sensibo API),
-`dashboard_history.py` (history collection and storage), and
-`dashboard_config.py` (configuration and authentication). Copy all five
-modules together with `dashboard_supervisor.py` when deploying an update.
+`dashboard_history.py` (history collection and storage),
+`dashboard_config.py` (configuration and authentication), and
+`dashboard_climate.py` (daily Climate React pause). Copy all six modules
+together with `dashboard_supervisor.py` when deploying an update.
+Install the updated requirements for timezone data. The climate scheduler
+stores `climate-pause.json` (resume recovery) and `climate-pause-settings.json`
+(daily pause settings editable on Styring) in `data/config/`; keep both files
+in backups. The directory and files must remain writable by the service account.
+Without saved settings, the pause is enabled daily from 16:00 to 21:00 in
+`Europe/Copenhagen`; daylight-saving changes are automatic.
 
 ### Install native service
 
@@ -54,7 +61,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 chown root:root /opt/sensibo-dashboard web
 chmod 755 /opt/sensibo-dashboard web
-chmod 644 sensibo_dashboard.py sensibo_api.py dashboard_config.py dashboard_history.py dashboard_http.py dashboard_supervisor.py requirements.txt web/index.html
+chmod 644 sensibo_dashboard.py sensibo_api.py dashboard_config.py dashboard_history.py dashboard_http.py dashboard_climate.py dashboard_supervisor.py requirements.txt web/index.html
 chown -R sensibo:sensibo data
 find data -type d -exec chmod 700 {} +
 find data -type f -exec chmod 600 {} +
@@ -88,6 +95,32 @@ change. After changing nginx configuration, run `nginx -t` and reload nginx.
 Back up the configuration and certificate state securely, and use an
 SQLite-consistent snapshot for live history backups. Stopping the service
 before a full `data/` backup is another option.
+
+### Verify daily pause controls after an update
+
+After restarting the service, refresh the browser and log in again; sessions
+do not survive a restart. Open **Styring > Daglig pause**, confirm the saved
+times and enabled flag, and use **Gem pause** for changes. Applying a pause
+change can affect Climate React on the next 30-second check, so do not change
+live settings solely as a health check.
+
+Disabled, blank time fields with **Siden blev ikke fundet** indicate that the
+new page could not load `/api/climate-pause`, for example because the Python
+backend was not restarted. As root, restart and verify the route:
+
+```sh
+systemctl restart sensibo-dashboard
+systemctl status sensibo-dashboard --no-pager
+curl -i http://127.0.0.1:8765/api/climate-pause
+```
+
+An unauthenticated request should return **401** with `authRequired: true`,
+not **404**. After login, the browser should receive the settings and enable
+the controls. If saving fails, inspect the service logs and config-directory
+permissions. Keep both pause JSON files when updating or restoring the service;
+invalid or unreadable files fail startup rather than silently resetting state.
+AM/PM in the time inputs is a browser/OS regional display setting, not a change
+to the Copenhagen schedule.
 
 ### Configure nginx reverse proxy
 
@@ -249,7 +282,7 @@ the `sqlite3` backup API. It refuses to overwrite an existing snapshot.
 ```powershell
 & .\.venv\Scripts\python.exe -c "import os, sqlite3; p=os.path.join(os.environ['LOCALAPPDATA'], 'SensiboDashboard', 'history.sqlite3'); assert os.path.isfile(p), 'History database not found'; open('history-migration.sqlite3', 'x').close(); src=sqlite3.connect(p); src.execute('BEGIN'); dst=sqlite3.connect('history-migration.sqlite3'); dst.executescript('\n'.join(src.iterdump())); dst.close(); src.close()"
 if ($LASTEXITCODE -ne 0) { throw 'Snapshot failed; inspect history-migration.sqlite3 before retrying' }
-scp Dockerfile docker-compose.yml requirements.txt sensibo_dashboard.py sensibo_api.py dashboard_config.py dashboard_history.py dashboard_http.py dashboard_supervisor.py .dockerignore USER@192.168.0.2:~/sensibo-dashboard/
+scp Dockerfile docker-compose.yml requirements.txt sensibo_dashboard.py sensibo_api.py dashboard_config.py dashboard_history.py dashboard_http.py dashboard_climate.py dashboard_supervisor.py .dockerignore USER@192.168.0.2:~/sensibo-dashboard/
 if ($LASTEXITCODE -ne 0) { throw 'Application copy failed' }
 scp -r web USER@192.168.0.2:~/sensibo-dashboard/
 if ($LASTEXITCODE -ne 0) { throw 'Web copy failed' }

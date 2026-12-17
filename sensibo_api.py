@@ -297,6 +297,27 @@ def set_ac_property(api_key, property_name, value):
     return get_sensor_snapshot(api_key)
 
 
+def set_climate_react_enabled(api_key, pod, enabled):
+    if not isinstance(enabled, bool):
+        raise DashboardError(400, "Vælg, om varmeautomatik skal være aktiveret.")
+    if (pod.get("connectionStatus") or {}).get("isAlive") is not True:
+        raise DashboardError(409, "Sensibo-enheden er offline.")
+    try:
+        response = requests.put(
+            API_ROOT + "/pods/{}/smartmode".format(pod["id"]),
+            params={"apiKey": api_key},
+            json={"enabled": enabled},
+            headers={"Accept-Encoding": "gzip"},
+            timeout=12,
+        )
+    except requests.RequestException:
+        raise DashboardError(502, "Kunne ikke få forbindelse til Sensibo.")
+    if response.status_code in (401, 403):
+        raise DashboardError(401, "Sensibo afviste API-nøglen.")
+    if response.status_code != 200:
+        raise DashboardError(502, "Sensibo svarede med HTTP {}.".format(response.status_code))
+
+
 def set_thermostat(api_key, enabled, start, stop, unit):
     if not isinstance(enabled, bool):
         raise DashboardError(400, "Vælg, om varmeautomatik skal være aktiveret.")
@@ -307,20 +328,7 @@ def set_thermostat(api_key, enabled, start, stop, unit):
         raise DashboardError(409, "Sensibo-enheden er offline.")
 
     if not enabled:
-        try:
-            response = requests.put(
-                API_ROOT + "/pods/{}/smartmode".format(pod["id"]),
-                params={"apiKey": api_key},
-                json={"enabled": False},
-                headers={"Accept-Encoding": "gzip"},
-                timeout=12,
-            )
-        except requests.RequestException:
-            raise DashboardError(502, "Kunne ikke få forbindelse til Sensibo.")
-        if response.status_code in (401, 403):
-            raise DashboardError(401, "Sensibo afviste API-nøglen.")
-        if response.status_code != 200:
-            raise DashboardError(502, "Sensibo svarede med HTTP {}.".format(response.status_code))
+        set_climate_react_enabled(api_key, pod, False)
         snapshot = get_sensor_snapshot(api_key)
         snapshot["thermostatEnabled"] = False
         return snapshot

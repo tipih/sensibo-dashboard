@@ -3,6 +3,7 @@ import json
 import logging
 import secrets
 import time
+from contextlib import nullcontext
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -159,6 +160,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             "/api/session": self._get_session,
             "/api/history": self._get_history,
             "/api/status": self._get_status,
+            "/api/climate-pause": self._get_climate_pause,
         }
         handler = handlers.get(route)
         if handler is None:
@@ -182,6 +184,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             "/api/target-temperature": self._post_target_temperature,
             "/api/ac-property": self._post_ac_property,
             "/api/thermostat": self._post_thermostat,
+            "/api/climate-pause": self._post_climate_pause,
             "/api/connect": self._post_connect,
         }
         handler = handlers.get(route)
@@ -326,18 +329,47 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send_json(401, {"error": "Forbind først til Sensibo."})
             return
         try:
-            snapshot = set_thermostat(
-                api_key,
-                payload.get("enabled"),
-                payload.get("start"),
-                payload.get("stop"),
-                payload.get("unit"),
-            )
+            schedule = getattr(self.server, "climate_pause", None)
+            with schedule.lock if schedule else nullcontext():
+                if schedule and payload.get("enabled") is True and schedule.active():
+                    raise DashboardError(409, "Varmeautomatik er sat på pause kl. {}-{} (dansk tid).".format(
+                        schedule.settings["start"], schedule.settings["end"]))
+                if schedule and payload.get("enabled") is False:
+                    try:
+                        schedule.cancel_resume()
+                    except OSError:
+                        LOGGER.exception("Could not cancel Climate React scheduled resume")
+                        raise DashboardError(500, "Kunne ikke gemme ændringen af varmeautomatikken.")
+                snapshot = set_thermostat(
+                    api_key,
+                    payload.get("enabled"),
+                    payload.get("start"),
+                    payload.get("stop"),
+                    payload.get("unit"),
+                )
         except DashboardError as error:
             self._send_error_json(error)
             return
         self._send_json(200, snapshot)
         return
+
+    def _get_climate_pause(self):
+        if not self._require_auth():
+            return
+        self._send_json(200, self.server.climate_pause.status())
+
+    def _post_climate_pause(self):
+        try:
+            payload = self._read_json()
+            self.server.climate_pause.update_settings(payload)
+        except (UnicodeDecodeError, ValueError):
+            self._send_json(400, {"error": "Vælg til/fra og forskellige start- og sluttider i formatet HH:MM."})
+            return
+        except OSError:
+            LOGGER.exception("Could not save Climate React pause settings")
+            self._send_json(500, {"error": "Kunne ikke gemme den daglige pause."})
+            return
+        self._send_json(200, self.server.climate_pause.status())
 
     def _post_connect(self):
         try:

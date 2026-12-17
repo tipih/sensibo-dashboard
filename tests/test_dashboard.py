@@ -8,11 +8,12 @@ import tempfile
 import threading
 import time
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
 import dashboard_config
+import dashboard_climate
 import dashboard_history
 import dashboard_http
 import sensibo_api
@@ -74,6 +75,8 @@ class DashboardRoutesTest(unittest.TestCase):
         self.assertEqual(json.loads(self.request("GET", "/api/session")[2]), {"authenticated": False})
         self.assertEqual(self.request("GET", "/api/status")[0], 401)
         self.assertEqual(self.request("GET", "/api/history?days=7")[0], 401)
+        self.assertEqual(self.request("GET", "/api/climate-pause")[0], 401)
+        self.assertEqual(self.request("POST", "/api/climate-pause", {})[0], 401)
         self.assertEqual(self.request("GET", "/not-found")[0], 404)
         self.assertEqual(self.request("POST", "/not-found")[0], 401)
         self.assertEqual(self.request("POST", "/api/login", "{")[0], 400)
@@ -137,6 +140,235 @@ class DashboardRoutesTest(unittest.TestCase):
         with mock.patch.object(dashboard_http, "get_sensor_snapshot", side_effect=sensibo_api.DashboardError(502, "unavailable")):
             status, _, body = self.request("GET", "/api/status", cookie=cookie)
             self.assertEqual((status, json.loads(body)), (502, {"error": "unavailable"}))
+
+    def test_scheduled_pause_rejects_enable_and_manual_disable_cancels_resume(self):
+        cookie = self.login()
+        self.server.api_key = "fake-key"
+        schedule = mock.Mock(lock=threading.Lock(), settings={"start": "17:15", "end": "20:45"})
+        schedule.active.return_value = True
+        with mock.patch.object(self.server, "climate_pause", schedule, create=True), \
+             mock.patch.object(dashboard_http, "set_thermostat", return_value={"thermostatEnabled": False}) as action:
+            status, _, body = self.request("POST", "/api/thermostat", {"enabled": True}, cookie)
+            self.assertEqual(status, 409)
+            self.assertIn("17:15-20:45", json.loads(body)["error"])
+            action.assert_not_called()
+            status, _, _ = self.request("POST", "/api/thermostat", {"enabled": False}, cookie)
+            self.assertEqual(status, 200)
+            schedule.cancel_resume.assert_called_once()
+            action.assert_called_once_with("fake-key", False, None, None, None)
+
+            schedule.cancel_resume.side_effect = OSError("read-only")
+            with self.assertLogs("sensibo_dashboard", level="ERROR"):
+                status, _, _ = self.request("POST", "/api/thermostat", {"enabled": False}, cookie)
+            self.assertEqual(status, 500)
+            self.assertEqual(action.call_count, 1)
+
+            schedule.active.return_value = False
+            status, _, _ = self.request("POST", "/api/thermostat", {"enabled": True}, cookie)
+            self.assertEqual(status, 200)
+
+    def test_pause_settings_routes_persist_validate_and_report_write_failure(self):
+        cookie = self.login()
+        with tempfile.TemporaryDirectory() as directory, \
+             mock.patch.dict(os.environ, {"SENSIBO_CONFIG_DIR": directory}), \
+             mock.patch.object(self.server, "climate_pause", dashboard_climate.ClimatePause(), create=True):
+            settings = {"enabled": False, "start": "22:15", "end": "06:30"}
+            status, _, body = self.request("POST", "/api/climate-pause", settings, cookie)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body), dict(settings, active=False, resumePending=False))
+            self.assertEqual(dashboard_climate.ClimatePause().settings, settings)
+            self.assertEqual(json.loads(self.request("GET", "/api/climate-pause", cookie=cookie)[2]),
+                             dict(settings, active=False, resumePending=False))
+            self.assertEqual(self.request("POST", "/api/climate-pause", "{", cookie)[0], 400)
+            self.assertEqual(self.request("POST", "/api/climate-pause", dict(settings, start="24:00"), cookie)[0], 400)
+            with mock.patch.object(self.server.climate_pause, "update_settings", side_effect=OSError("read-only")), \
+                 self.assertLogs("sensibo_dashboard", level="ERROR"):
+                self.assertEqual(self.request("POST", "/api/climate-pause", settings, cookie)[0], 500)
+
+
+class ClimatePauseTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        patcher = mock.patch.dict(os.environ, {"SENSIBO_CONFIG_DIR": self.directory.name})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.schedule = dashboard_climate.ClimatePause()
+        self.pod = {
+            "id": "test-pod", "smartMode": {"enabled": True},
+            "connectionStatus": {"isAlive": True},
+        }
+        self.during = datetime(2026, 12, 17, 16, tzinfo=dashboard_climate.COPENHAGEN)
+        self.after = self.during.replace(hour=21)
+
+    def test_local_boundaries_in_winter_and_summer(self):
+        for month, offset in ((1, 1), (7, 2)):
+            for hour, minute, expected in ((15, 59, False), (16, 0, True), (20, 59, True), (21, 0, False)):
+                with self.subTest(month=month, hour=hour, minute=minute):
+                    utc = datetime(2026, month, 17, hour - offset, minute, tzinfo=timezone.utc)
+                    self.assertEqual(dashboard_climate.climate_pause_active(utc), expected)
+        for month, day in ((3, 29), (10, 25)):
+            for hour in (16, 20, 21):
+                local = datetime(2026, month, day, hour, tzinfo=dashboard_climate.COPENHAGEN)
+                self.assertEqual(dashboard_climate.climate_pause_active(local.astimezone(timezone.utc)), hour < 21)
+
+    def test_pause_persists_before_call_and_resumes_after_restart(self):
+        def disable(api_key, pod, enabled):
+            self.assertEqual(json.loads(self.schedule.path.read_text()), {"podId": "test-pod"})
+            self.assertFalse(enabled)
+            pod["smartMode"]["enabled"] = False
+
+        with mock.patch.object(dashboard_climate, "get_sensor_pod", return_value=self.pod), \
+             mock.patch.object(dashboard_climate, "set_climate_react_enabled", side_effect=disable) as change:
+            self.schedule.reconcile("fake-key", self.during)
+            self.schedule.reconcile("fake-key", self.during.replace(hour=20))
+            change.assert_called_once_with("fake-key", self.pod, False)
+
+        restarted = dashboard_climate.ClimatePause()
+        with mock.patch.object(dashboard_climate, "get_sensor_pod", return_value=self.pod), \
+             mock.patch.object(dashboard_climate, "set_climate_react_enabled") as change:
+            restarted.reconcile("fake-key", self.after)
+            change.assert_called_once_with("fake-key", self.pod, True)
+            self.assertIsNotNone(restarted.pending)
+            self.pod["smartMode"]["enabled"] = True
+            restarted.reconcile("fake-key", self.after)
+            self.assertIsNone(dashboard_climate.ClimatePause().pending)
+            self.assertEqual(change.call_count, 1)
+
+    def test_initially_disabled_is_not_resumed(self):
+        self.pod["smartMode"]["enabled"] = False
+        with mock.patch.object(dashboard_climate, "get_sensor_pod", return_value=self.pod), \
+             mock.patch.object(dashboard_climate, "set_climate_react_enabled") as change:
+            self.schedule.reconcile("fake-key", self.during)
+            self.schedule.reconcile("fake-key", self.after)
+            change.assert_not_called()
+            self.assertIsNone(self.schedule.pending)
+
+    def test_custom_minute_boundaries_and_overnight_pause(self):
+        for start, end, times in (
+            ("17:15", "20:45", ((17, 14, False), (17, 15, True), (20, 44, True), (20, 45, False))),
+            ("22:15", "06:30", ((22, 14, False), (22, 15, True), (0, 0, True), (6, 29, True), (6, 30, False))),
+        ):
+            self.schedule.update_settings({"enabled": True, "start": start, "end": end})
+            restarted = dashboard_climate.ClimatePause()
+            for hour, minute, expected in times:
+                with self.subTest(start=start, hour=hour, minute=minute):
+                    self.assertEqual(restarted.active(self.during.replace(hour=hour, minute=minute)), expected)
+
+    def test_disabling_or_shortening_pause_preserves_and_completes_resume(self):
+        for settings in (
+            {"enabled": False, "start": "16:00", "end": "21:00"},
+            {"enabled": True, "start": "17:00", "end": "21:00"},
+        ):
+            with self.subTest(settings=settings):
+                self.schedule._save({"podId": "test-pod"})
+                self.pod["smartMode"]["enabled"] = False
+                self.schedule.update_settings(settings)
+                restarted = dashboard_climate.ClimatePause()
+                self.assertIsNotNone(restarted.pending)
+                with mock.patch.object(dashboard_climate, "get_sensor_pod", return_value=self.pod), \
+                     mock.patch.object(dashboard_climate, "set_climate_react_enabled") as change:
+                    restarted.reconcile("fake-key", self.during)
+                    change.assert_called_once_with("fake-key", self.pod, True)
+                    self.pod["smartMode"]["enabled"] = True
+                    restarted.reconcile("fake-key", self.during)
+                    self.assertIsNone(restarted.pending)
+                    change.reset_mock()
+                    restarted.reconcile("fake-key", self.during)
+                    change.assert_not_called()
+
+    def test_invalid_settings_and_failed_write_leave_settings_unchanged(self):
+        original = self.schedule.settings.copy()
+        for updates in ({"enabled": 1}, {"start": "16:00:00"}, {"start": "24:00"},
+                        {"end": "16:00"}, {"end": None}, {"unexpected": True}):
+            with self.subTest(updates=updates), self.assertRaises(ValueError):
+                self.schedule.update_settings(dict(original, **updates))
+        with mock.patch.object(dashboard_climate.os, "replace", side_effect=OSError("read-only")):
+            with self.assertRaises(OSError):
+                self.schedule.update_settings(dict(original, enabled=False))
+        self.assertEqual(self.schedule.settings, original)
+        self.assertFalse(self.schedule.settings_path.with_suffix(".tmp").exists())
+        self.schedule.settings_path.write_text('{"enabled": true}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            dashboard_climate.ClimatePause()
+
+    def test_failed_disable_or_resume_retains_recovery_state(self):
+        with mock.patch.object(dashboard_climate, "get_sensor_pod", return_value=self.pod), \
+             mock.patch.object(dashboard_climate, "set_climate_react_enabled",
+                               side_effect=sensibo_api.DashboardError(502, "unavailable")):
+            with self.assertRaises(sensibo_api.DashboardError):
+                self.schedule.reconcile("fake-key", self.during)
+            restarted = dashboard_climate.ClimatePause()
+            self.pod["smartMode"]["enabled"] = False
+            with self.assertRaises(sensibo_api.DashboardError):
+                restarted.reconcile("fake-key", self.after)
+            self.assertEqual(dashboard_climate.ClimatePause().pending, {"podId": "test-pod"})
+
+    def test_manual_disable_cancels_resume_across_restart(self):
+        self.schedule._save({"podId": "test-pod"})
+        self.schedule.cancel_resume()
+        restarted = dashboard_climate.ClimatePause()
+        with mock.patch.object(dashboard_climate, "get_sensor_pod") as get_pod:
+            restarted.reconcile("fake-key", self.after)
+            get_pod.assert_not_called()
+
+    def test_failed_persistence_never_disables_climate_react(self):
+        with mock.patch.object(dashboard_climate, "get_sensor_pod", return_value=self.pod), \
+             mock.patch.object(self.schedule, "_save", side_effect=OSError("read-only")), \
+             mock.patch.object(dashboard_climate, "set_climate_react_enabled") as change:
+            with self.assertRaises(OSError):
+                self.schedule.reconcile("fake-key", self.during)
+            change.assert_not_called()
+
+    def test_missing_status_and_wrong_device_are_not_modified(self):
+        for pending, smart_mode in ((None, {}), ({"podId": "other-device"}, {"enabled": True})):
+            with self.subTest(pending=pending):
+                self.schedule.pending = pending
+                self.pod["smartMode"] = smart_mode
+                with mock.patch.object(dashboard_climate, "get_sensor_pod", return_value=self.pod), \
+                     mock.patch.object(dashboard_climate, "set_climate_react_enabled") as change:
+                    with self.assertRaises(sensibo_api.DashboardError):
+                        self.schedule.reconcile("fake-key", self.during)
+                    change.assert_not_called()
+
+    def test_invalid_recovery_state_fails_explicitly(self):
+        for contents in ('{"podId": false}', '{'):
+            self.schedule.path.write_text(contents, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                dashboard_climate.ClimatePause()
+
+    def test_worker_logs_failure_and_retries(self):
+        self.schedule.stop_event = mock.Mock()
+        self.schedule.stop_event.is_set.return_value = False
+        self.schedule.stop_event.wait.side_effect = [False, True]
+        server = mock.Mock(api_key="fake-key")
+        with mock.patch.object(self.schedule, "reconcile",
+                               side_effect=[sensibo_api.DashboardError(502, "unavailable"), None]) as reconcile, \
+             self.assertLogs("sensibo_dashboard", level="ERROR"):
+            self.schedule.start(server)
+            self.schedule.thread.join(timeout=5)
+        self.assertFalse(self.schedule.thread.is_alive())
+        self.assertEqual(reconcile.call_args_list, [mock.call("fake-key"), mock.call("fake-key")])
+
+    def test_toggle_only_updates_enabled_and_reports_api_errors(self):
+        response = mock.Mock(status_code=200)
+        with mock.patch.object(sensibo_api.requests, "put", return_value=response) as put, \
+             mock.patch.object(sensibo_api.requests, "post") as post:
+            for enabled in (False, True):
+                sensibo_api.set_climate_react_enabled("fake-key", self.pod, enabled)
+                self.assertEqual(put.call_args.kwargs["json"], {"enabled": enabled})
+                self.assertTrue(put.call_args.args[0].endswith("/pods/test-pod/smartmode"))
+            post.assert_not_called()
+            for status, expected in ((401, 401), (403, 401), (500, 502)):
+                response.status_code = status
+                with self.assertRaises(sensibo_api.DashboardError) as error:
+                    sensibo_api.set_climate_react_enabled("fake-key", self.pod, False)
+                self.assertEqual(error.exception.status_code, expected)
+        self.pod["connectionStatus"]["isAlive"] = False
+        with mock.patch.object(sensibo_api.requests, "put") as put:
+            with self.assertRaises(sensibo_api.DashboardError):
+                sensibo_api.set_climate_react_enabled("fake-key", self.pod, False)
+            put.assert_not_called()
 
 
 class HistoryAndConfigTest(unittest.TestCase):

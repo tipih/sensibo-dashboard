@@ -29,7 +29,7 @@ environments, not the current LXC setup.
 
 ## Run locally
 
-Use Python 3 and the dependencies in `requirements.txt`. The commands below
+Use Python 3.9 or newer and the dependencies in `requirements.txt`. The commands below
 create a separate local configuration; do not run `--setup-auth` against the
 live service's configuration unless you intend to change its login.
 
@@ -56,6 +56,55 @@ HTTPS certificate for network access. Stop the local server with Ctrl+C.
 
 The tests use temporary configuration and history and mock Sensibo control
 calls; they do not operate the real device.
+
+## Daily Climate React pause
+
+On **Styring**, use **Daglig pause** to enable or disable the daily Climate
+React pause and set its start/end times. The default remains enabled from
+16:00 until 21:00 in `Europe/Copenhagen`, including daylight-saving changes.
+Times have minute precision; an end before the start continues into the next
+day. Start and end must differ. Settings persist across restarts in
+`climate-pause-settings.json` beside the configuration file. This uses the free
+Sensibo API, not subscription-based schedules. Python 3.9 or newer is required.
+The schedule checks every 30 seconds; network delays and outages can delay
+changes. The server and its connection to Sensibo must remain available.
+
+Choose **Gem pause** to apply edits. The time fields use the browser/operating
+system's regional display format, so they may show AM/PM. This does not change
+the schedule's Danish timezone or its stored 24-hour times. Chrome has no
+dedicated 12/24-hour switch; check Windows **Time & language > Language &
+region > Regional format > Change formats**, select a 24-hour short time, and
+restart Chrome. Chrome's language/locale can also affect the display.
+
+**The pause does not turn the heater off.** Heating already running can
+continue, and Climate React's upper-temperature stop rule is also disabled.
+At the configured end the server re-enables Climate React only if it was
+enabled before the pause; it does not send an unconditional heater-on command
+or change thresholds. Sensibo determines when its temperature rules next take
+effect.
+
+Recovery state is atomically saved in `climate-pause.json` beside the
+configuration file, before disabling Climate React. A restart during the
+pause preserves the scheduled resume; a restart after the pause catches it up.
+Disabling the daily pause or moving its window outside the current time also
+restores Climate React if the scheduler paused it. Changes take effect on the
+next check (normally within 30 seconds); failed API calls retain the pending
+resume and are retried. Climate React that was already off is not turned on.
+An unreadable or invalid settings/recovery file fails startup explicitly. Keep
+both files in backups and do not remove recovery state during a pause.
+
+Enabling Climate React through the dashboard is blocked during the pause.
+Explicitly disabling it through the dashboard cancels a pending resume.
+Changes made directly in the Sensibo app cannot be distinguished from the
+scheduled disable: use the dashboard to cancel a resume. If another client
+enables Climate React during the window, the next check disables it again.
+Manual heater power controls remain unchanged. Schedule transitions and
+failures are logged; failed operations are retried every 30 seconds.
+
+If the pause fields stay disabled and show **Siden blev ikke fundet**, the
+backend may still be running an older version. Restart the dashboard service
+after deploying Python changes, refresh the page, and log in again. See
+[DEPLOYMENT.md](DEPLOYMENT.md) for restart and verification commands.
 
 ## Configuration and security
 

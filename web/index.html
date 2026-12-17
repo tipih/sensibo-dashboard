@@ -1073,6 +1073,7 @@
             <span id="thermostatState" class="thermostat-state" data-enabled="false">FRA</span>
           </div>
           <p class="thermostat-description">Tænd for varmen under starttemperaturen, og sluk ved den højere stoptemperatur.</p>
+          <p class="thermostat-description">Den daglige pause kan indstilles nedenfor. Manuel deaktivering af varmeautomatikken her annullerer en planlagt genstart.</p>
           <div class="thermostat-fields">
             <div class="field">
               <label class="connect-label" for="thermostatStart">START OPVARMNING UNDER</label>
@@ -1091,6 +1092,36 @@
             <button id="saveThermostat" class="primary-button" type="button" disabled>Gem automatik</button>
           </div>
           <p id="thermostatMessage" class="thermostat-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="thermostat-panel" aria-labelledby="pauseTitle">
+          <div class="thermostat-heading">
+            <div>
+              <p class="eyebrow">CLIMATE REACT</p>
+              <h3 id="pauseTitle">Daglig pause</h3>
+            </div>
+            <span id="pauseState" class="thermostat-state" data-enabled="false">--</span>
+          </div>
+          <p class="thermostat-description">Alle tider er dansk tid, også ved sommertid. En sluttid før starttid betyder, at pausen fortsætter til næste dag.</p>
+          <p class="thermostat-description">Pausen slukker ikke anlægget. Allerede startet varme kan fortsætte uden automatisk stop ved stoptemperaturen. Når pausen slutter eller slås fra, genaktiveres Climate React kun, hvis den daglige pause havde deaktiveret den. Ændringer træder i kraft inden for ca. 30 sekunder, hvis Sensibo er tilgængelig.</p>
+          <div class="thermostat-fields">
+            <div class="field">
+              <label class="connect-label" for="pauseStart">PAUSE FRA</label>
+              <input id="pauseStart" class="api-key-input thermostat-input" type="time" step="60" required disabled>
+            </div>
+            <div class="field">
+              <label class="connect-label" for="pauseEnd">PAUSE TIL</label>
+              <input id="pauseEnd" class="api-key-input thermostat-input" type="time" step="60" required disabled>
+            </div>
+          </div>
+          <div class="thermostat-actions">
+            <label class="thermostat-toggle" for="pauseEnabled">
+              <input id="pauseEnabled" type="checkbox" disabled>
+              Daglig pause aktiveret
+            </label>
+            <button id="savePause" class="primary-button" type="button" disabled>Gem pause</button>
+          </div>
+          <p id="pauseMessage" class="thermostat-message" role="status" aria-live="polite"></p>
         </section>
       </section>
 
@@ -1139,6 +1170,10 @@
     const thermostatStartInput = document.getElementById('thermostatStart');
     const thermostatStopInput = document.getElementById('thermostatStop');
     const saveThermostatButton = document.getElementById('saveThermostat');
+    const pauseEnabledInput = document.getElementById('pauseEnabled');
+    const pauseStartInput = document.getElementById('pauseStart');
+    const pauseEndInput = document.getElementById('pauseEnd');
+    const savePauseButton = document.getElementById('savePause');
     const connectForm = document.getElementById('connectForm');
     const connectButton = document.getElementById('connectButton');
     const connectMessage = document.getElementById('connectMessage');
@@ -1171,6 +1206,9 @@
     let historyBusy = false;
     let thermostatDirty = false;
     let thermostatBusy = false;
+    let pauseSettings = null;
+    let pauseDirty = false;
+    let pauseBusy = false;
     let authenticated = false;
     apiKeyInput.value = '';
 
@@ -1217,6 +1255,8 @@
       loginPanel.hidden = value;
       if (!value) {
         lastSnapshot = null;
+        pauseSettings = null;
+        pauseDirty = false;
         apiKeyInput.value = '';
         setConnected(false);
       } else {
@@ -1236,7 +1276,10 @@
       overviewTab.tabIndex = !showControls && !showHistory ? 0 : -1;
       controlsTab.tabIndex = showControls ? 0 : -1;
       historyTab.tabIndex = showHistory ? 0 : -1;
-      if (showControls && lastSnapshot) updateTargetPreview();
+      if (showControls && lastSnapshot) {
+        updateTargetPreview();
+        loadPause();
+      }
       if (showHistory && lastSnapshot) loadHistory();
     }
 
@@ -1469,6 +1512,81 @@
         : enabled ? 'TIL' : 'FRA';
       overview.dataset.thermostat = enabled ? 'true' : 'false';
       updateThermostatEditor();
+    }
+
+    function updatePauseEditor() {
+      const available = !!pauseSettings && !pauseBusy;
+      [pauseEnabledInput, pauseStartInput, pauseEndInput].forEach(function (input) {
+        input.disabled = !available;
+      });
+      savePauseButton.disabled = !available || !pauseDirty || !pauseStartInput.value ||
+        !pauseEndInput.value || pauseStartInput.value === pauseEndInput.value;
+    }
+
+    function renderPause(data) {
+      pauseSettings = data;
+      if (!pauseDirty) {
+        pauseEnabledInput.checked = data.enabled;
+        pauseStartInput.value = data.start;
+        pauseEndInput.value = data.end;
+      }
+      const state = document.getElementById('pauseState');
+      state.textContent = data.active ? 'PAUSE NU' : data.resumePending ? 'GENSTART AFVENTER' : data.enabled ? 'TIL' : 'FRA';
+      state.dataset.enabled = data.enabled ? 'true' : 'false';
+      updatePauseEditor();
+    }
+
+    async function loadPause() {
+      if (pauseBusy) return;
+      pauseBusy = true;
+      updatePauseEditor();
+      const message = document.getElementById('pauseMessage');
+      try {
+        renderPause(await requestJson('/api/climate-pause'));
+        if (message.dataset.error === 'true') {
+          message.dataset.error = 'false';
+          message.textContent = '';
+        }
+      } catch (error) {
+        if (error.authRequired) setAuthenticated(false);
+        message.dataset.error = 'true';
+        message.textContent = error.message;
+      } finally {
+        pauseBusy = false;
+        updatePauseEditor();
+      }
+    }
+
+    async function savePause() {
+      if (savePauseButton.disabled) return;
+      pauseBusy = true;
+      updatePauseEditor();
+      const message = document.getElementById('pauseMessage');
+      message.dataset.error = 'false';
+      message.dataset.success = 'false';
+      message.textContent = 'Gemmer den daglige pause...';
+      try {
+        const data = await requestJson('/api/climate-pause', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: pauseEnabledInput.checked,
+            start: pauseStartInput.value,
+            end: pauseEndInput.value
+          })
+        });
+        pauseDirty = false;
+        renderPause(data);
+        message.dataset.success = 'true';
+        message.textContent = 'Pausen er gemt. Ændringen anvendes inden for ca. 30 sekunder.';
+      } catch (error) {
+        if (error.authRequired) setAuthenticated(false);
+        message.dataset.error = 'true';
+        message.textContent = error.message;
+      } finally {
+        pauseBusy = false;
+        updatePauseEditor();
+      }
     }
 
     function formatTime(value) {
@@ -1943,6 +2061,18 @@
       });
     });
     saveThermostatButton.addEventListener('click', saveThermostat);
+    [pauseEnabledInput, pauseStartInput, pauseEndInput].forEach(function (input) {
+      input.addEventListener('change', function () {
+        pauseDirty = true;
+        const message = document.getElementById('pauseMessage');
+        message.dataset.success = 'false';
+        message.dataset.error = 'false';
+        message.textContent = pauseStartInput.value === pauseEndInput.value
+          ? 'Start- og sluttid skal være forskellige.' : '';
+        updatePauseEditor();
+      });
+    });
+    savePauseButton.addEventListener('click', savePause);
 
     disconnectButton.addEventListener('click', async function () {
       try {
@@ -1986,6 +2116,7 @@
     });
     setInterval(function () {
       if (!dashboard.hidden) refreshSnapshot();
+      if (!dashboard.hidden && !controlsView.hidden) loadPause();
     }, 30000);
     initializeSession();
   </script>

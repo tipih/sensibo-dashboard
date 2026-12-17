@@ -2,6 +2,10 @@
 .env.*
 *.env
 .local-config/
+climate-pause.json
+climate-pause.tmp
+climate-pause-settings.json
+climate-pause-settings.tmp
 .venv/
 venv/
 __pycache__/

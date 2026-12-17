@@ -34,6 +34,9 @@ is not a strictly linear HTTP-to-API-to-storage pipeline.
   controls, and `DashboardError`.
 - `dashboard_history.py`: SQLite storage, history merging, and the background
   collector.
+- `dashboard_climate.py`: configurable daily Copenhagen Climate React pause
+  (enabled by default, 16:00-21:00), persistent resume state, and background
+  reconciliation using the free API.
 - `dashboard_config.py`: configuration file access, password hashing, and
   login setup.
 - `dashboard_supervisor.py`: launches the dashboard and checks its local
@@ -56,6 +59,29 @@ is HttpOnly and SameSite=Strict; it is Secure for direct HTTPS or when
 `DASHBOARD_COOKIE_SECURE` is enabled. In the current nginx setup, the backend
 uses the proxy's loopback address for its per-client login lockout rather than
 the original client's address, so failed logins can affect other users.
+
+The climate scheduler checks every 30 seconds and runs independently of browser
+requests. It changes only Climate React's enabled flag, never AC power or its
+thresholds. Pending resumes are atomically persisted beside `.env` in
+`climate-pause.json` before the disable request. Dashboard thermostat writes
+share the scheduler's lock; a manual disable cancels the pending resume and an
+enable during the pause is rejected. Sensibo app changes are not serialized
+with this lock. Both temperature rules are inactive during the pause.
+The authenticated `/api/climate-pause` GET/POST routes expose status and save
+the enabled flag and minute-precision start/end times from Styring. Settings
+are atomically persisted in `climate-pause-settings.json` under the same lock.
+Overnight windows are supported; equal start/end times are rejected. Disabling
+or moving the pause outside the current time preserves any pending resume
+until the worker confirms restoration, including across restarts.
+
+The pause POST body contains exactly `enabled` (boolean), `start`, and `end`
+(`HH:MM` strings). GET and successful POST responses return those fields plus
+`active` (whether the configured pause window currently applies) and
+`resumePending` (whether recovery state remains). Invalid input returns 400;
+settings persistence errors are logged and return 500 without changing the
+in-memory settings. The browser keeps unsaved edits during status refreshes
+and uses native time inputs; regional AM/PM formatting does not affect the
+server's Copenhagen timezone.
 
 The current systemd setup stores configuration and runtime data under `data/`;
 nginx uses Certbot-managed certificates under `/etc/letsencrypt/`. The
